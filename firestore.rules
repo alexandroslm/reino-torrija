@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function conectado() {
+      return request.auth != null;
+    }
+
+    // Cuenta del organizador (el usuario de config.js + @jugadores.reinotorrija.app)
+    function organizador() {
+      return conectado()
+        && request.auth.token.email == 'alexandros@jugadores.reinotorrija.app';
+    }
+
+    // Estado de la campaña: Temporada actual y Feudos. Lo ve cualquiera; solo lo cambia el organizador.
+    match /campana/estado {
+      allow read: if true;
+      allow write: if organizador();
+    }
+
+    // Perfil de cada jugador (alias y color). Lo ven los que tienen cuenta; cada uno cambia el suyo.
+    match /jugadores/{uid} {
+      allow read: if conectado();
+      allow write: if organizador() || (conectado() && request.auth.uid == uid);
+    }
+
+    // Banda de cada jugador y su crónica. La ven los que tienen cuenta; cada uno cambia la suya.
+    match /bandas/{uid} {
+      allow read: if conectado();
+      allow write: if organizador() || (conectado() && request.auth.uid == uid);
+    }
+
+    // Todo lo demás, cerrado.
+  }
+}
