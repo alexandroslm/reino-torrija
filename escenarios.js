@@ -167,7 +167,7 @@ window.ESC = [
   },
   {
     n: 'El Torneo de los Pretendientes', tipo: 'Campo de batalla', ev: ['F'], turnos: 6,
-    resumen: 'Dos aspirantes a la Corona de Miel se enfrentan ante los heraldos del reino.',
+    resumen: 'Dos aspirantes a la Corona se enfrentan ante los heraldos del reino.',
     mesa: 'Método Universal; estandartes o pabellones como decorado, si queréis.',
     fuerzas: 'Bandas completas. Los Señores son los protagonistas.',
     despliegue: 'Alternado, a L de cada borde largo; los Señores se despliegan los últimos. Quien gane 1D6 juega primero.',
@@ -196,7 +196,7 @@ window.ESC = [
   },
   {
     n: 'El Asalto a la Ciudadela de Torrija', tipo: 'Especial', ev: ['X'], turnos: 7,
-    resumen: 'Un Pretendiente intenta tomar la capital y la Corona de Miel.',
+    resumen: 'Un Pretendiente intenta tomar la capital y la Corona.',
     mesa: 'Como Las Puertas del Castillo, con dos edificios dentro de la muralla. El grande es la Sala del Trono.',
     fuerzas: 'Atacante: un Pretendiente con al menos 2 Feudos. Defensor: el Señor que controla la Ciudadela o, si es neutral, el jugador elegido por el grupo, que recibe además 8 Guerreros gratuitos de la Guardia de la Regencia.',
     despliegue: 'Como Las Puertas del Castillo: el defensor aparta un refuerzo y despliega dentro; el atacante, a más de L de la muralla, y juega primero.',

@@ -1,5 +1,5 @@
 {
-const { MOTIVACIONES, DONES, FEUDOS, CIUDADELA, LUGARES, ESCENARIOS, EVENTOS, TABLA_EVENTOS, ACCIONES, U, FACCIONES, COLORES } = window.T;
+const { MOTIVACIONES, DONES, FEUDOS, CIUDADELA, LUGARES, ZONAS, ESCENARIOS, EVENTOS, TABLA_EVENTOS, ACCIONES, U, FACCIONES, COLORES } = window.T;
 const app = document.getElementById('app');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const F = id => FACCIONES.find(f => f.id === id);
@@ -38,6 +38,37 @@ const temporada = () => Number(S.estado.temporada) || 1;
 const revelada = t => !!(S.estado.revelada && S.estado.revelada[t]);
 const feudosDe = uid => [...FEUDOS, CIUDADELA].filter(f => S.estado.feudos && S.estado.feudos[f.id] === uid);
 const nombreBanda = b => b ? (b.senor ? b.senor : alias(b.jugador)) : '';
+const tirada = b => !!(b && b.tiradas && b.tiradas.fecha);
+const rasgosDe = b => tirada(b) ? (b.rasgos || []).filter(Boolean) : [];
+const donDe = b => tirada(b) ? (b.don || '') : '';
+const enlaceBanda = (uid, texto) => `<button type="button" class="enlace" data-ver="${esc(uid)}">${esc(texto)}</button>`;
+function tirar(b) {
+  const f = F(b.faccion) || FACCIONES[0];
+  const ley = b.leyenda ? f.leyendas.find(l => l[0] === b.leyenda) : null;
+  const t = { fecha: new Date().toISOString(), por: S.usuario || '' };
+  let rasgos;
+  if (ley) { rasgos = [ley[3][0], ley[3][1]]; t.leyenda = ley[0]; }
+  else {
+    const mi = { tierras: [0, 1], riqueza: [2, 3], reputacion: [4, 5] }[b.motivacion] || [0, 1];
+    const a = d6(), r1 = f.rasgos[mi[a <= 3 ? 0 : 1]][0], d2 = [];
+    let r2;
+    do { const x = d6(); d2.push(x); r2 = f.rasgos[x - 1][0]; } while (r2 === r1 && d2.length < 30);
+    rasgos = [r1, r2]; t.rasgo1 = a; t.rasgo2 = d2;
+  }
+  const dd = d6(); t.don = dd;
+  return { rasgos, don: DONES[dd - 1][0], tiradas: t };
+}
+function detalleRasgos(b) {
+  if (!tirada(b)) return '<p class="muted" style="margin:0">Rasgos y Don pendientes de tirar.</p>';
+  const f = F(b.faccion) || FACCIONES[0], d = DONES.find(x => x[0] === b.don);
+  return rasgosDe(b).map(r => { const x = f.rasgos.find(y => y[0] === r); return `<p style="margin:0 0 6px"><b>${esc(r)}:</b> ${esc(x ? x[1] : '')}</p>`; }).join('')
+    + (d ? `<p style="margin:0 0 6px"><b>Don · ${esc(d[0])}:</b> ${esc(d[1])}</p>` : '');
+}
+function textoTirada(b) {
+  const t = b.tiradas || {}; const fecha = t.fecha ? new Date(t.fecha).toLocaleDateString('es-ES') : '';
+  const partes = t.leyenda ? ['Rasgos fijos por la leyenda'] : [`Rasgo 1: ${t.rasgo1}`, `Rasgo 2: ${(t.rasgo2 || []).join(', ')}`];
+  return `Tirados el ${fecha}. Dados: ${partes.join(' · ')} · Don: ${t.don}.`;
+}
 const nombreDe = uid => (S.bandas[uid] && S.bandas[uid].senor) || nom(uid).senor || alias(uid);
 
 function pts(u) {
@@ -159,7 +190,7 @@ function vBienvenida() {
     <div class="corona">${I.corona}</div>
     <p class="fell muted" style="margin:0">SAGA · Edad de la Magia</p>
     <h1>La Lucha por el Reino Torrija</h1>
-    <p>Murió el rey Melquíades III sin heredero y la Corona de Miel aguarda en la Ciudadela. Seis potencias marchan hacia el valle durante seis Temporadas. Solo un Pretendiente digno se sentará en el trono.</p>
+    <p>Murió el rey Melquíades III sin heredero y la Corona aguarda en la Ciudadela. Seis potencias marchan hacia el valle durante seis Temporadas. Solo un Pretendiente digno se sentará en el trono.</p>
     <hr class="sep">${cuerpo}</div></div>`;
 }
 function colores(sel) { return `<div class="colores">${COLORES.map((c, i) => `<label title="Color ${i + 1}"><input type="radio" name="rColor" value="${c}" ${(sel || COLORES[0]) === c ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}</div>`; }
@@ -181,30 +212,28 @@ function vInicio() {
     ${yo ? `<span class="sello oro"><span class="dot" style="background:${esc(yo.color)}"></span>${esc(yo.alias)}${S.admin ? ' · organizador' : ''}</span>` : `<span class="sello">Visitante sin cuenta</span>`}</div>
     <nav class="losetas" aria-label="Secciones">${tiles.map(([r, n, d]) => `<button class="loseta pliego${bloqueada(r) ? ' cerrada' : ''}" data-ir="${r}">${I[r]}<b>${n}</b><span>${bloqueada(r) ? `${I.candado} Solo con cuenta` : d}</span></button>`).join('')}</nav>
     <hr class="sep">
-    ${S.uid ? `<div class="grid g2">
-      <section class="pliego"><h3>Clasificación</h3>${bs.length ? `<table class="stack"><thead><tr><th>Señor</th><th>Facción</th><th class="r">Poder</th><th class="r">PV</th></tr></thead><tbody>${bs.map(({ b, c }) => `<tr><td><span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> ${esc(nombreBanda(b))} <span class="small muted">· ${esc(alias(b.jugador))}</span>${c.pret ? ' <span class="sello oro">Pretendiente</span>' : ''}</td><td>${esc((F(b.faccion) || {}).nombre || '')}</td><td class="r">${c.poder}</td><td class="r">${Number(b.pv) || 0}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">Aún no hay bandas inscritas. La primera en llegar elegirá dónde clavar su estandarte.</p>`}</section>
-      <section class="pliego"><h3>Tu banda</h3>${mb ? (() => { const c = calc(mb); const f = F(mb.faccion); return `<p><b>${esc(mb.senor || 'Señor sin nombre')}</b><br><span class="muted">${esc(mb.leyenda || (f ? f.nombre : ''))}</span></p><div class="marcador">${[['Tierras', mb.tierras], ['Riqueza', mb.riqueza], ['Reputación', mb.reputacion], ['Poder', c.poder], ['PV', mb.pv || 0]].map(([k, v]) => `<div class="cifra"><small>${k}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>
+    <div class="grid g2">
+      <section class="pliego"><h3>Clasificación</h3>${S.uid ? '' : '<p class="small muted" style="margin-top:-4px">Pulsa un Señor para ver su banda.</p>'}${bs.length ? `<table class="stack"><thead><tr><th>Señor</th><th>Facción</th><th class="r">Poder</th><th class="r">PV</th></tr></thead><tbody>${bs.map(({ b, c }) => `<tr><td><span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> ${enlaceBanda(b.jugador, nombreBanda(b))} <span class="small muted">· ${esc(alias(b.jugador))}</span>${c.pret ? ' <span class="sello oro">Pretendiente</span>' : ''}</td><td>${esc((F(b.faccion) || {}).nombre || '')}</td><td class="r">${c.poder}</td><td class="r">${Number(b.pv) || 0}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">Aún no hay bandas inscritas. La primera en llegar elegirá dónde clavar su estandarte.</p>`}</section>
+      ${S.uid ? `<section class="pliego"><h3>Tu banda</h3>${mb ? (() => { const c = calc(mb); const f = F(mb.faccion); return `<p><b>${esc(mb.senor || 'Señor sin nombre')}</b><br><span class="muted">${esc(mb.leyenda || (f ? f.nombre : ''))}</span></p><div class="marcador">${[['Tierras', mb.tierras], ['Riqueza', mb.riqueza], ['Reputación', mb.reputacion], ['Poder', c.poder], ['PV', mb.pv || 0]].map(([k, v]) => `<div class="cifra"><small>${k}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>
         <p style="margin-top:12px">${(() => { const a = mb.temporadas && mb.temporadas[t]; return a && a.accion ? `Temporada ${t}: <span class="acc ${esc(a.accion)}">${ACCIONES[a.accion].nombre}</span>` : `Aún no has elegido tu acción de la Temporada ${t}.`; })()}</p>`; })() : `<p class="muted">Todavía no tienes banda. Elige facción, Señor y tropas para entrar en la campaña.</p><button class="btn" data-ir="banda">Crear mi banda</button>`}</section>
-    </div>` : `<section class="pliego" style="max-width:700px"><h3>¿Quieres luchar por la Corona de Miel?</h3><p>Con una cuenta puedes crear tu banda, elegir tus acciones cada Temporada y seguir la crónica de la campaña.</p><p class="chips"><button class="btn" data-ir="bienvenida" data-modo="crear">Crear cuenta</button><button class="btn sec" data-ir="bienvenida" data-modo="entrar">Entrar</button></p></section>`}
+      ` : `<section class="pliego" ><h3>¿Quieres luchar por la Corona?</h3><p>Con una cuenta puedes crear tu banda, elegir tus acciones cada Temporada y seguir la crónica de la campaña.</p><p class="chips"><button class="btn" data-ir="bienvenida" data-modo="crear">Crear cuenta</button><button class="btn sec" data-ir="bienvenida" data-modo="entrar">Entrar</button></p></section>`}
+    </div>
   </main>`;
 }
 
 /* ---------- MAPA ---------- */
-const CEN = { x: 946, y: 617 }, ANI = { rx: 328, ry: 252 }, CIT = { x: 930, y: 612, rx: 96, ry: 74 };
-function arco(cx, cy, rx, ry, a0, a1) { const p = []; const s = a1 > a0 ? 5 : -5; for (let a = a0; s > 0 ? a <= a1 : a >= a1; a += s) { const r = a * Math.PI / 180; p.push((cx + rx * Math.cos(r)).toFixed(1) + ',' + (cy + ry * Math.sin(r)).toFixed(1)); } return p; }
-function sector(i, dentro, fuera) { const a0 = -120 + 60 * i, a1 = a0 + 60; return 'M' + [...arco(fuera.x, fuera.y, fuera.rx, fuera.ry, a0, a1), ...arco(dentro.x, dentro.y, dentro.rx, dentro.ry, a1, a0)].join(' L') + 'Z'; }
+const CIT = { x: 800, y: 468, rx: 80, ry: 58 };
 function vMapa() {
-  const ring = { ...CEN, ...ANI }, lejos = { ...CEN, rx: 1600, ry: 1200 };
-  const zonas = FACCIONES.map(f => `<path class="zona" tabindex="0" role="button" aria-label="${esc(f.nombre)}" data-sel="f:${f.id}" d="${sector(f.sector, ring, lejos)}"/>`).join('')
-    + FEUDOS.map((fe, i) => `<path class="zona feudo" tabindex="0" role="button" aria-label="${esc(fe.nombre)}" data-sel="d:${fe.id}" d="${sector(i, CIT, ring)}"/>`).join('')
+  const zonas = FACCIONES.map(f => `<path class="zona" tabindex="0" role="button" aria-label="${esc(f.nombre)}" data-sel="f:${f.id}" d="${ZONAS.faccion[f.id]}"/>`).join('')
+    + FEUDOS.map(fe => `<path class="zona feudo" tabindex="0" role="button" aria-label="${esc(fe.nombre)}" data-sel="d:${fe.id}" d="${ZONAS.feudo[fe.id]}"/>`).join('')
     + `<ellipse class="zona feudo" tabindex="0" role="button" aria-label="Ciudadela de Torrija" data-sel="d:ciudadela" cx="${CIT.x}" cy="${CIT.y}" rx="${CIT.rx}" ry="${CIT.ry}"/>`
-    + LUGARES.map((l, i) => `<circle class="lugar" tabindex="0" role="button" aria-label="${esc(l.nombre)}" data-sel="l:${i}" cx="${l.x}" cy="${l.y}" r="26"/>`).join('');
+    + LUGARES.map((l, i) => `<circle class="lugar" tabindex="0" role="button" aria-label="${esc(l.nombre)}" data-sel="l:${i}" cx="${l.x}" cy="${l.y}" r="30"/>`).join('');
   const banderas = [...FEUDOS, CIUDADELA].map(fe => { const u = S.estado.feudos && S.estado.feudos[fe.id]; if (!u) return ''; const c = esc(colorJ(u)); const x = fe.x + 70, y = fe.y - 34; return `<g pointer-events="none"><path d="M${x} ${y + 40}V${y}" stroke="#2b1d12" stroke-width="3"/><path d="M${x} ${y}h34l-8 10 8 10h-34z" fill="${c}" stroke="#2b1d12" stroke-width="1.5"/></g>`; }).join('');
-  return barra('Mapa', 'del Reino Torrija') + `<main>
+  return barra('Mapa', 'del Reino Torrija') + `<main class="main-mapa">
     <div class="cabecera"><div><h2 style="margin:0">El mapa de la campaña</h2><p class="muted" style="margin:0">Pasa el ratón o toca una región, un Feudo o un lugar marcado en rojo.</p></div>
     <button class="chip" id="fronteras" aria-pressed="${S.verFronteras}">Mostrar fronteras</button></div>
-    <div class="mapa-wrap"><div class="mapa ${S.verFronteras ? 'ver' : ''}"><div class="lienzo"><img src="mapa.jpg" alt="Mapa de pergamino del Reino Torrija con sus Feudos y las tierras natales de las seis facciones" width="1800" height="1200">
-    <svg viewBox="0 0 1800 1200" aria-label="Regiones del mapa">${zonas}${banderas}</svg></div></div>
+    <div class="mapa-wrap"><div class="mapa ${S.verFronteras ? 'ver' : ''}"><div class="lienzo"><img src="mapa.jpg" alt="Mapa de pergamino del Reino Torrija con sus Feudos y las tierras natales de las seis facciones" width="1536" height="1024">
+    <svg viewBox="0 0 1536 1024" aria-label="Regiones del mapa">${zonas}${banderas}</svg></div></div>
     <aside class="pliego ficha" id="ficha" aria-live="polite"></aside></div></main>`;
 }
 function pintarFicha() {
@@ -217,7 +246,7 @@ function pintarFicha() {
     el.innerHTML = `<p class="small muted" style="margin:0">Tierra natal</p><h3>${esc(f.nombre)}</h3><p class="fell">${esc(f.lema)}</p>
     <dl class="kv"><dt>Territorio</dt><dd>${esc(f.tierra)}</dd><dt>Feudo vecino</dt><dd>${esc(fe.nombre)}</dd><dt>Terreno Sagrado</dt><dd>${esc(f.terreno[0])}</dd><dt>Magia</dt><dd>${esc(f.magia)}</dd></dl>
     <p class="small"><b>Qué desean sus Señores:</b> ${f.motiv.map((m, i) => `${MOTIVACIONES[i].valor}: ${esc(m)}`).join('; ')}.</p>
-    ${S.uid ? `<p class="small"><b>En esta campaña:</b> ${bs.length ? bs.map(b => `<span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> ${esc(nombreBanda(b))} (${esc(alias(b.jugador))})`).join(', ') : 'ninguna banda todavía.'}</p>` : ''}
+    <p class="small"><b>En esta campaña:</b> ${bs.length ? bs.map(b => `<span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> ${enlaceBanda(b.jugador, nombreBanda(b))} (${esc(alias(b.jugador))})`).join(', ') : 'ninguna banda todavía.'}</p>
     <button class="btn sec mini" data-faccion="${f.id}">Ver reglas de la facción</button>`;
   } else if (s.startsWith('d:')) {
     const id = s.slice(2), fe = FEU(id), dueño = S.estado.feudos && S.estado.feudos[id];
@@ -263,12 +292,13 @@ function vCampana() {
     <h3 style="margin-top:16px;font-size:19px">Control de los Feudos</h3>
     <div class="grid g3">${[...FEUDOS, CIUDADELA].map(fe => `<div><label for="aF-${fe.id}">${esc(fe.nombre)}</label><select id="aF-${fe.id}" data-feudo="${fe.id}"><option value="">Neutral</option>${bandasArr().map(b => `<option value="${esc(b.jugador)}" ${S.estado.feudos && S.estado.feudos[fe.id] === b.jugador ? 'selected' : ''}>${esc(nombreBanda(b))} (${esc(alias(b.jugador))})</option>`).join('')}</select></div>`).join('')}</div>
     <p style="margin-top:14px"><button class="btn" id="aGuardar">Guardar cambios del organizador</button></p>
+    <p class="small" style="margin-top:6px">${(() => { const n = bandasArr().filter(b => !tirada(b) && ((b.rasgos || []).some(Boolean) || b.don)).length; return n ? `<button class="btn sec mini" id="aLimpiar">Borrar Rasgos y Dones elegidos a mano (${n} banda${n > 1 ? 's' : ''})</button> <span class="muted">Esas bandas tendrán que tirarlos al azar.</span>` : '<span class="muted">Ninguna banda tiene Rasgos o Dones sin tirar al azar.</span>'; })()}</p>
     <p class="small muted">Como organizador puedes corregir cualquier casilla del registro.</p></section>` : '';
   return barra('Campaña', 'crónica de las Temporadas') + `<main>
     <div class="cabecera"><div><h2 style="margin:0">Crónica de la campaña</h2><p class="muted" style="margin:0">Temporada ${t} de ${NT}. Pulsa una casilla de tu fila para anotar acción, resultado y cambios.</p></div>
     <span class="sello ${revelada(t) ? 'ok' : ''}">${revelada(t) ? 'Acciones reveladas' : 'Acciones selladas'}</span></div>
     <section class="pliego"><div class="scroll"><table class="registro"><thead><tr><th>Banda</th>${Array.from({ length: Math.max(NT, t) }, (_, i) => `<th>T${i + 1}${i + 1 === t ? ' ·' : ''}</th>`).join('')}<th class="r">Tierras</th><th class="r">Riqueza</th><th class="r">Rep.</th><th class="r">Poder</th><th class="r">PV</th></tr></thead>
-    <tbody>${bs.length ? bs.map(({ b, c }) => `<tr><td style="min-width:170px"><span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> <b>${esc(nombreBanda(b))}</b><br><span class="small muted">${esc(alias(b.jugador))} · ${esc((F(b.faccion) || {}).nombre || '')}</span>${c.pret ? '<br><span class="sello oro">Pretendiente</span>' : ''}${feudosDe(b.jugador).length ? `<br><span class="small">${feudosDe(b.jugador).map(f => esc(f.nombre)).join(', ')}</span>` : ''}</td>
+    <tbody>${bs.length ? bs.map(({ b, c }) => `<tr><td style="min-width:170px"><span class="dot" style="background:${esc(colorJ(b.jugador))}"></span> <b>${enlaceBanda(b.jugador, nombreBanda(b))}</b><br><span class="small muted">${esc(alias(b.jugador))} · ${esc((F(b.faccion) || {}).nombre || '')}</span>${c.pret ? '<br><span class="sello oro">Pretendiente</span>' : ''}${feudosDe(b.jugador).length ? `<br><span class="small">${feudosDe(b.jugador).map(f => esc(f.nombre)).join(', ')}</span>` : ''}</td>
       ${Array.from({ length: Math.max(NT, t) }, (_, i) => `<td>${celda(b, i + 1)}</td>`).join('')}
       <td class="r">${Number(b.tierras) || 0}</td><td class="r">${Number(b.riqueza) || 0}</td><td class="r">${Number(b.reputacion) || 0}</td><td class="r">${c.poder}</td><td class="r"><b>${Number(b.pv) || 0}</b></td></tr>`).join('') : `<tr><td colspan="12" class="muted">Aún no hay bandas. Cada jugador la crea en «Crea tu banda».</td></tr>`}</tbody></table></div></section>
     <div class="grid g2" style="margin-top:22px">
@@ -368,7 +398,7 @@ function vFacciones() {
     <section class="pliego"><h3>Reglas de facción</h3><ul>${f.reglas.map(r => `<li>${r}</li>`).join('')}</ul></section>
     <section class="pliego"><h3>Unidades legendarias</h3>${f.legendarias.map(l => `<p><b>${l.nombre}</b> <span class="sello">${l.coste ? l.coste + (l.coste === 1 ? ' punto' : ' puntos') : 'sin coste'}</span><br>${l.texto}</p>`).join('')}<p class="small muted">Solo con el acuerdo de todos los jugadores.</p></section></div>
     <section class="pliego" style="margin-top:18px"><h3>Tropas disponibles</h3><div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Coste</th><th>Armadura</th><th>Agresividad</th><th>Notas</th></tr></thead><tbody>${f.tipos.map(k => { const u = U[k]; const nom = k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : u.nombre; return `<tr><td><b>${nom}</b></td><td>${u.porPunto ? u.porPunto + ' figuras / punto' : u.coste ? u.coste + ' punto' : k === 'senor' ? 'incluido' : 'retira figuras'}</td><td>${u.arm}</td><td>${u.agr}</td><td class="small">${u.nota}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Armadura y Agresividad: cuerpo a cuerpo (disparo). El equipo puede modificarlas; consulta el reglamento.</p></section>
-    <section class="pliego" style="margin-top:18px"><h3>Rasgos de los Señores</h3><p class="small muted">El primer Rasgo se elige entre los dos de tu Motivación; el segundo se tira con 1D6.</p><table class="stack"><thead><tr><th>1D6</th><th>Rasgo</th><th>Motivación</th><th>Efecto</th></tr></thead><tbody>${f.rasgos.map((r, i) => `<tr><td>${i + 1}</td><td><b>${r[0]}</b></td><td>${MOTIVACIONES.find(m => m.id === mi[i]).valor}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table></section>
+    <section class="pliego" style="margin-top:18px"><h3>Rasgos de los Señores</h3><p class="small muted">Los dos Rasgos se tiran al azar, una sola vez: el primero con 1D6 entre los dos de tu Motivación (1-3 el primero, 4-6 el segundo); el segundo con 1D6 en esta tabla.</p><table class="stack"><thead><tr><th>1D6</th><th>Rasgo</th><th>Motivación</th><th>Efecto</th></tr></thead><tbody>${f.rasgos.map((r, i) => `<tr><td>${i + 1}</td><td><b>${r[0]}</b></td><td>${MOTIVACIONES.find(m => m.id === mi[i]).valor}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table></section>
     <section class="pliego" style="margin-top:18px"><h3>Señores y Bandas legendarias</h3><div class="scroll"><table class="stack"><thead><tr><th>Leyenda</th><th>Tipo</th><th>Motivación</th><th>Rasgos</th><th>Notas de campaña</th></tr></thead><tbody>${f.leyendas.map(l => `<tr><td><b>${l[0]}</b></td><td>${l[1]}</td><td>${MOTIVACIONES.find(m => m.id === l[2]).nombre}</td><td>${l[3].join(', ')}</td><td class="small">${l[4]}</td></tr>`).join('')}</tbody></table></div></section>
     <section class="pliego" style="margin-top:18px"><h3>Cómo entiende la facción cada Motivación</h3><ul class="limites">${MOTIVACIONES.map((m, i) => `<li><b>${m.nombre}</b><span>${f.motiv[i]}</span></li>`).join('')}</ul></section>`;
   }
@@ -449,32 +479,33 @@ function vEscenarios() {
 /* ---------- BANDA ---------- */
 function bandaNueva() { return { faccion: 'reinos', leyenda: '', senor: '', motivacion: 'tierras', rasgos: ['', ''], rasgoExtra: '', don: '', tierras: 2, riqueza: 2, reputacion: 2, pv: 0, estado: 'sano', obligaDefensa: false, estandarte: false, unidades: [{ t: 'senor', n: '', f: 1, eq: '' }, { t: 'guardias', n: '', f: 4, eq: '' }, { t: 'guerreros', n: '', f: 8, eq: '' }, { t: 'levas', n: '', f: 12, eq: '' }], notas: '' }; }
 function vBanda() {
-  if (S.otra) return vBandaAjena(S.otra);
   const mb = S.bandas[S.uid];
-  if (!S.sucio || !S.draft || !S.draft.unidades) S.draft = mb ? clone(mb) : (S.draft && S.draft.unidades ? S.draft : bandaNueva());
+  if (!S.sucio || !S.draft || !S.draft.unidades) S.draft = mb ? { ...bandaNueva(), ...clone(mb) } : (S.draft && S.draft.unidades ? S.draft : bandaNueva());
   const b = S.draft, f = F(b.faccion) || FACCIONES[0];
   b.rasgos = b.rasgos || ['', '']; b.unidades = b.unidades || [];
   const ley = b.leyenda ? f.leyendas.find(l => l[0] === b.leyenda) : null;
-  if (ley) { b.motivacion = ley[2]; b.rasgos = [ley[3][0], ley[3][1]]; }
+  if (ley) b.motivacion = ley[2];
+  const fija = tirada(b);
   const mi = { tierras: [0, 1], riqueza: [2, 3], reputacion: [4, 5] }[b.motivacion] || [0, 1];
   const otras = bandasArr().filter(x => x.jugador !== S.uid);
   const opts = [...f.tipos.map(k => [k, k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : U[k].nombre]), ...f.legendarias.map((l, i) => [`leg:${f.id}:${i}`, `${l.nombre} (legendaria)`]), ['otra', 'Otra unidad (manual)']];
   const sinPermiso = !S.uid;
   return barra(mb ? 'Mira tu banda' : 'Crea tu banda', 'lista de ejército y hoja de campaña') + `<main>
     <div class="cabecera"><div><h2 style="margin:0">${mb ? esc(b.senor || 'Tu banda') : 'Crea tu banda'}</h2><p class="muted" style="margin:0">${esc(ley ? ley[0] : f.nombre)} · tierra natal: ${esc(f.tierra)}</p></div>
-    ${otras.length ? `<div style="min-width:240px"><label for="verOtra">Ver otra banda</label><select id="verOtra"><option value="">—</option>${otras.map(o => `<option value="${esc(o.jugador)}">${esc(nombreBanda(o))} · ${esc(alias(o.jugador))}</option>`).join('')}</select></div>` : ''}</div>
+    ${otras.length ? `<div style="min-width:240px"><label for="verOtra">Ver otra banda</label><select id="verOtra"><option value="">Elige una banda</option>${otras.map(o => `<option value="${esc(o.jugador)}">${esc(nombreBanda(o))} · ${esc(alias(o.jugador))}</option>`).join('')}</select></div>` : ''}</div>
     ${sinPermiso ? '<div class="aviso">Estás consultando sin registrarte: puedes probar la lista, pero no se guardará.</div>' : ''}
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start">
     <section class="pliego"><h3>El Señor de la Guerra</h3>
-      <div class="fila"><div><label for="bFac">Facción</label><select id="bFac" data-k="faccion" data-re="1">${FACCIONES.map(x => `<option value="${x.id}" ${x.id === b.faccion ? 'selected' : ''}>${x.nombre}</option>`).join('')}</select></div>
-      <div><label for="bLey">Leyenda</label><select id="bLey" data-k="leyenda" data-re="1"><option value="">Señor propio</option>${f.leyendas.map(l => `<option ${l[0] === b.leyenda ? 'selected' : ''}>${esc(l[0])}</option>`).join('')}</select></div></div>
-      ${ley ? `<p class="small aviso">${esc(ley[1])}: Motivación y Rasgos fijos. ${esc(ley[4])}</p>` : ''}
-      <div class="campo"><label for="bSen">Nombre del Señor</label><input id="bSen" data-k="senor" maxlength="60" value="${esc(b.senor)}" placeholder="Un nombre digno de la Corona de Miel"></div>
-      <div class="fila"><div><label for="bMot">Motivación</label><select id="bMot" data-k="motivacion" data-re="1" ${ley ? 'disabled' : ''}>${MOTIVACIONES.map(m => `<option value="${m.id}" ${m.id === b.motivacion ? 'selected' : ''}>${m.nombre} (${m.valor})</option>`).join('')}</select></div>${ley ? '' : '<button type="button" class="btn sec mini" data-tirar="mot" style="flex:0 0 auto">Tirar 1D6</button>'}</div>
-      <div class="fila" style="margin-top:10px"><div><label for="bR1">Rasgo de Motivación</label><select id="bR1" data-k="rasgos.0" data-re="1" ${ley ? 'disabled' : ''}><option value="">Elige uno</option>${(ley ? [b.rasgos[0]] : mi.map(i => f.rasgos[i][0])).map(r => `<option ${r === b.rasgos[0] ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
-      <div><label for="bR2">Segundo Rasgo</label><select id="bR2" data-k="rasgos.1" data-re="1" ${ley ? 'disabled' : ''}><option value="">Tira o elige</option>${(ley ? [b.rasgos[1]] : f.rasgos.map(r => r[0]).filter(r => r !== b.rasgos[0])).map(r => `<option ${r === b.rasgos[1] ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>${ley ? '' : '<button type="button" class="btn sec mini" data-tirar="r2" style="flex:0 0 auto">Tirar 1D6</button>'}</div>
-      <div class="fila" style="margin-top:10px"><div><label for="bDon">Don del Señor</label><select id="bDon" data-k="don" data-re="1"><option value="">Tira o elige</option>${DONES.map(d => `<option ${d[0] === b.don ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></div><button type="button" class="btn sec mini" data-tirar="don" style="flex:0 0 auto">Tirar 1D6</button></div>
-      <div class="small" style="margin-top:10px">${[b.rasgos[0], b.rasgos[1]].filter(Boolean).map(r => { const x = f.rasgos.find(y => y[0] === r); return x ? `<p style="margin:0 0 6px"><b>${esc(x[0])}:</b> ${esc(x[1])}</p>` : ''; }).join('')}${b.don ? `<p style="margin:0"><b>${esc(b.don)}:</b> ${esc((DONES.find(d => d[0] === b.don) || ['', ''])[1])}</p>` : ''}</div>
+      <div class="fila"><div><label for="bFac">Facción</label><select id="bFac" data-k="faccion" data-re="1" ${fija ? 'disabled' : ''}>${FACCIONES.map(x => `<option value="${x.id}" ${x.id === b.faccion ? 'selected' : ''}>${x.nombre}</option>`).join('')}</select></div>
+      <div><label for="bLey">Leyenda</label><select id="bLey" data-k="leyenda" data-re="1" ${fija ? 'disabled' : ''}><option value="">Señor propio</option>${f.leyendas.map(l => `<option ${l[0] === b.leyenda ? 'selected' : ''}>${esc(l[0])}</option>`).join('')}</select></div></div>
+      ${ley ? `<p class="small aviso">${esc(ley[1])}: Motivación y Rasgos fijos; el Don se tira. ${esc(ley[4])}</p>` : ''}
+      <div class="campo"><label for="bSen">Nombre del Señor</label><input id="bSen" data-k="senor" maxlength="60" value="${esc(b.senor)}" placeholder="Un nombre digno de la Corona"></div>
+      <div class="fila"><div><label for="bMot">Motivación</label><select id="bMot" data-k="motivacion" data-re="1" ${ley || fija ? 'disabled' : ''}>${MOTIVACIONES.map(m => `<option value="${m.id}" ${m.id === b.motivacion ? 'selected' : ''}>${m.nombre} (${m.valor})</option>`).join('')}</select></div>${ley || fija ? '' : '<button type="button" class="btn sec mini" data-tirar="mot" style="flex:0 0 auto">Tirar 1D6</button>'}</div>
+      <div class="tirada" style="margin-top:14px"><h3 style="font-size:20px;margin-bottom:6px">Rasgos y Don</h3>
+      ${fija ? `${detalleRasgos(b)}<p class="small muted" style="margin:6px 0 0">${esc(textoTirada(b))} No se pueden volver a tirar.</p>`
+        : `<p class="small" style="margin:0 0 8px">Se tiran al azar una sola vez. ${ley ? 'Tu leyenda fija los dos Rasgos; se tira el Don con 1D6.' : 'Rasgo 1: 1D6 entre los dos de tu Motivación (1-3 el primero, 4-6 el segundo). Rasgo 2: 1D6 en la tabla de tu facción, repitiendo si sale el mismo. Don: 1D6.'}</p>
+        <p class="small aviso">Al tirar se guarda al momento, y después ya no podrás cambiar facción, leyenda ni motivación.</p>
+        <button type="button" class="btn" id="tirarRasgos" ${sinPermiso ? 'disabled' : ''}>Tirar Rasgos y Don</button>`}</div>
       <div class="campo" style="margin-top:10px"><label for="bExtra">Rasgos o Dones ganados después (Experiencia, Venganza de Sangre…)</label><input id="bExtra" data-k="rasgoExtra" maxlength="200" value="${esc(b.rasgoExtra)}"></div>
     </section>
     <section class="pliego"><h3>Hoja de control de campaña</h3>
@@ -508,14 +539,45 @@ function pintarResumen() {
   <ul class="limites">${c.lim.map(([n, v, m, por]) => `<li><span>${n} <span class="small muted">(máx. ${m}, ${por})</span></span><span class="${v > m ? 'mal' : 'bien'}">${v} / ${m}</span></li>`).join('')}</ul>
   ${c.lim.some(l => l[1] > l[2]) ? '<p class="small mal" style="margin:6px 0 0">Una lista que supera un límite manda a casa la unidad más pequeña del tipo sobrante hasta que vuelva a ser legal.</p>' : ''}`;
 }
-function vBandaAjena(uid) {
-  const b = S.bandas[uid]; if (!b) { S.otra = ''; return vBanda(); }
+function fichaBanda(uid) {
+  const b = S.bandas[uid]; if (!b) return '<p class="muted">Esta banda ya no existe.</p>';
   const f = F(b.faccion) || FACCIONES[0], c = calc(b);
-  return barra('Banda rival', esc(alias(uid))) + `<main>
-    <div class="cabecera"><div><h2 style="margin:0">${esc(b.senor || 'Señor sin nombre')}</h2><p class="muted" style="margin:0">${esc(b.leyenda || f.nombre)} · ${esc(alias(uid))}</p></div><button class="btn sec" id="volverMia">Volver a mi banda</button></div>
-    <div class="grid g2" style="align-items:start"><section class="pliego"><h3>Señor</h3><dl class="kv"><dt>Motivación</dt><dd>${esc((MOTIVACIONES.find(m => m.id === b.motivacion) || {}).nombre || '')}</dd><dt>Rasgos</dt><dd>${esc((b.rasgos || []).filter(Boolean).join(', '))}${b.rasgoExtra ? ', ' + esc(b.rasgoExtra) : ''}</dd><dt>Don</dt><dd>${esc(b.don)}</dd><dt>Estado</dt><dd>${b.estado === 'grave' ? 'Gravemente herido' : 'Sano'}</dd><dt>Feudos</dt><dd>${feudosDe(uid).map(x => esc(x.nombre)).join(', ') || 'Ninguno'}</dd></dl></section>
-    <section class="pliego"><h3>Hoja de campaña</h3><div class="marcador">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder], ['PV', b.pv]].map(([k, v]) => `<div class="cifra"><small>${k}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>${c.pret ? '<p style="margin-top:10px"><span class="sello oro">Pretendiente al Trono</span></p>' : ''}</section></div>
-    <section class="pliego" style="margin-top:20px"><h3>Lista de ejército · ${c.total} puntos</h3><table class="stack"><thead><tr><th>Unidad</th><th>Tipo</th><th class="r">Figuras</th><th>Equipo</th><th class="r">Puntos</th></tr></thead><tbody>${(b.unidades || []).map(u => `<tr><td><b>${esc(u.n || nombreTipo(u))}</b>${legal(u) || clase(u) === 'senor' ? '' : ' <span class="mal small">No legal</span>'}</td><td>${esc(nombreTipo(u))}</td><td class="r">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="r">${pts(u)}</td></tr>`).join('')}</tbody></table>${b.notas ? `<p style="margin-top:12px">${esc(b.notas)}</p>` : ''}</section></main>`;
+  return `<div class="cabecera" style="margin-bottom:14px;border-left:8px solid ${f.color};padding-left:12px"><div><h2 style="margin:0">${esc(b.senor || 'Señor sin nombre')}</h2><p class="muted" style="margin:0">${esc(b.leyenda || f.nombre)} · <span class="dot" style="background:${esc(colorJ(uid))}"></span> ${esc(alias(uid))}</p></div>${c.pret ? '<span class="sello oro">Pretendiente al Trono</span>' : ''}</div>
+    <div class="marcador">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder], ['PV', b.pv]].map(([k, v]) => `<div class="cifra"><small>${k}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>
+    <dl class="kv" style="margin-top:14px"><dt>Facción</dt><dd>${esc(f.nombre)}</dd><dt>Motivación</dt><dd>${esc((MOTIVACIONES.find(m => m.id === b.motivacion) || {}).nombre || '')}</dd><dt>Estado</dt><dd>${b.estado === 'grave' ? 'Gravemente herido' : 'Sano'}</dd><dt>Feudos</dt><dd>${feudosDe(uid).map(x => esc(x.nombre)).join(', ') || 'Ninguno'}</dd>${b.rasgoExtra ? `<dt>Ganados después</dt><dd>${esc(b.rasgoExtra)}</dd>` : ''}</dl>
+    <div class="small">${detalleRasgos(b)}${tirada(b) ? `<p class="muted" style="margin:4px 0 0">${esc(textoTirada(b))}</p>` : ''}</div>
+    <h3 style="margin-top:18px">Lista de ejército · ${c.total} puntos</h3><table class="stack"><thead><tr><th>Unidad</th><th>Tipo</th><th class="r">Figuras</th><th>Equipo</th><th class="r">Puntos</th></tr></thead><tbody>${(b.unidades || []).map(u => `<tr><td><b>${esc(u.n || nombreTipo(u))}</b>${legal(u) || clase(u) === 'senor' ? '' : ' <span class="mal small">No legal</span>'}</td><td>${esc(nombreTipo(u))}</td><td class="r">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="r">${pts(u)}</td></tr>`).join('')}</tbody></table>${b.notas ? `<p style="margin-top:12px">${esc(b.notas)}</p>` : ''}`;
+}
+function abrirVelo(html, ancho) {
+  const v = document.createElement('div'); v.className = 'velo';
+  v.innerHTML = `<div class="pliego${ancho ? ' ancho' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+  const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); refrescar(); };
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-cerrar]')) cerrar(); });
+  document.addEventListener('keydown', tecla);
+  document.body.appendChild(v);
+  const f = v.querySelector('button'); if (f) f.focus();
+  return { v, cerrar };
+}
+function abrirBanda(uid) {
+  const b = S.bandas[uid];
+  const { v, cerrar } = abrirVelo(`<p style="text-align:right;margin:0"><button class="btn sec mini" data-cerrar="1">Cerrar</button></p>${fichaBanda(uid)}
+    ${S.admin && b && tirada(b) ? '<p style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><button class="btn sec mini" id="anularTirada">Anular su tirada de Rasgos y Don</button> <span class="small muted">Solo el organizador. El jugador podrá volver a tirar.</span></p>' : ''}`, true);
+  const an = v.querySelector('#anularTirada');
+  if (an) an.onclick = async () => { an.disabled = true; if (await guardar(() => ALM.guardar('bandas/' + uid, { tiradas: null, rasgos: ['', ''], don: '' }), 'Tirada anulada.')) cerrar(); else an.disabled = false; };
+}
+function confirmarTirada() {
+  const b = S.draft; if (!b || tirada(b)) return;
+  const { v, cerrar } = abrirVelo(`<h3>¿Tirar ahora los Rasgos y el Don?</h3><p>La tirada se guarda al momento y no se puede repetir. Después ya no podrás cambiar la facción, la leyenda ni la motivación.</p>
+    <p class="small muted">Facción: ${esc((F(b.faccion) || {}).nombre || '')}${b.leyenda ? ' · ' + esc(b.leyenda) : ''} · Motivación: ${esc((MOTIVACIONES.find(m => m.id === b.motivacion) || {}).nombre || '')}</p>
+    <p class="chips"><button class="btn" id="siTirar">Tirar los dados</button><button class="btn sec" data-cerrar="1">Todavía no</button></p>`);
+  v.querySelector('#siTirar').onclick = async e => {
+    e.target.disabled = true;
+    const r = tirar(b);
+    const ok = await guardar(() => ALM.guardar('bandas/' + S.uid, { faccion: b.faccion, leyenda: b.leyenda || '', motivacion: b.motivacion, ...r }), 'Dados tirados y guardados.');
+    if (ok) Object.assign(S.draft, r);
+    cerrar(); refrescarBanda();
+  };
 }
 function setK(o, k, v) { const p = k.split('.'); if (p.length === 2) { o[p[0]] = o[p[0]] || []; o[p[0]][Number(p[1])] = v; } else o[k] = v; }
 
@@ -532,18 +594,20 @@ app.addEventListener('click', async e => {
   if (t.id === 'fronteras') { S.verFronteras = !S.verFronteras; document.querySelector('.mapa').classList.toggle('ver', S.verFronteras); t.setAttribute('aria-pressed', S.verFronteras); return; }
   if (t.id === 'editarPerfil') { S.editarPerfil = true; return mostrar(); }
   if (t.dataset.celda) { const [u, n] = t.dataset.celda.split('|'); return abrirCelda(u, Number(n)); }
-  if (t.id === 'volverMia') { S.otra = ''; return mostrar(); }
+  if (t.dataset.ver) return abrirBanda(t.dataset.ver);
+  if (t.id === 'tirarRasgos') return confirmarTirada();
+  if (t.id === 'aLimpiar') { t.disabled = true; const ls = bandasArr().filter(b => !tirada(b) && ((b.rasgos || []).some(Boolean) || b.don)); let n = 0; for (const b of ls) { try { await ALM.guardar('bandas/' + b.jugador, { rasgos: ['', ''], don: '' }); n++; } catch (e) { } } toast(`Borrados en ${n} de ${ls.length} bandas.`); return refrescar(); }
   if (t.dataset.tirar) {
     const b = S.draft, f = F(b.faccion), r = d6(); S.sucio = true;
     if (t.dataset.tirar === 'mot') { b.motivacion = r <= 2 ? 'tierras' : r <= 4 ? 'riqueza' : 'reputacion'; b.rasgos = ['', b.rasgos[1] || '']; }
-    if (t.dataset.tirar === 'r2') { let x = f.rasgos[r - 1][0], n = 0; while (x === b.rasgos[0] && n++ < 20) x = f.rasgos[d6() - 1][0]; b.rasgos[1] = x; }
-    if (t.dataset.tirar === 'don') b.don = DONES[r - 1][0];
+    if (t.dataset.tirar === 'r2' && false) { let x = f.rasgos[r - 1][0], n = 0; while (x === b.rasgos[0] && n++ < 20) x = f.rasgos[d6() - 1][0]; b.rasgos[1] = x; }
+    if (t.dataset.tirar === 'don' && false) b.don = DONES[r - 1][0];
     toast(`Has sacado un ${r}.`); return refrescarBanda();
   }
   if (t.id === 'anadir') { S.draft.unidades.push({ t: 'guerreros', n: '', f: 8, eq: '' }); S.sucio = true; return refrescarBanda(); }
   if (t.dataset.quitar) { S.draft.unidades.splice(Number(t.dataset.quitar), 1); S.sucio = true; return refrescarBanda(); }
   if (t.id === 'guardarBanda') {
-    const b = clone(S.draft); delete b.temporadas; delete b.jugador; b.actualizado = new Date().toISOString();
+    const b = clone(S.draft); delete b.temporadas; delete b.jugador; if (!tirada(b)) { b.rasgos = ['', '']; b.don = ''; delete b.tiradas; } b.actualizado = new Date().toISOString();
     if (!b.senor) { toast('Pon nombre a tu Señor antes de inscribir la banda.'); return; }
     const existe = !!S.bandas[S.uid];
     const ok = await guardar(() => existe ? ALM.guardar('bandas/' + S.uid, b) : ALM.guardar('bandas/' + S.uid, { ...b, temporadas: {} }), existe ? 'Banda guardada.' : 'Tu banda ya está inscrita en la campaña.');
@@ -573,7 +637,7 @@ app.addEventListener('input', e => {
 });
 app.addEventListener('change', e => {
   const el = e.target;
-  if (el.id === 'verOtra' && el.value) { S.otra = el.value; mostrar(); window.scrollTo(0, 0); return; }
+  if (el.id === 'verOtra' && el.value) { const u = el.value; el.value = ''; return abrirBanda(u); }
   if (el.name === 'acc') { S.draft = { _acc: el.value, _obj: el.value === 'defensa' ? '' : (S.draft && S.draft._obj) || '' }; S.sucio = true; const y = window.scrollY; app.innerHTML = vDesafios(); window.scrollTo(0, y); return; }
   if (el.id === 'dObj') { S.draft._obj = el.value; S.sucio = true; const y = window.scrollY; app.innerHTML = vDesafios(); window.scrollTo(0, y); return; }
   if (el.id === 'aTemp') return;
@@ -616,11 +680,9 @@ mostrar();
   ALM.onAuth(async u => {
     parar(); S.jugadores = {}; S.bandas = {};
     S.uid = u ? u.uid : null; S.usuario = u ? u.usuario : ''; S.admin = !!u && u.usuario === ALM.organizador;
-    if (u) {
-      if (S.pendiente) { const p = S.pendiente; S.pendiente = null; try { await ALM.guardar('jugadores/' + u.uid, { alias: p.alias, color: p.color, alta: new Date().toISOString() }); toast(`Bienvenido al reino, ${p.alias}.`); } catch (e) { } }
-      subs.push(ALM.col('jugadores', o => { S.jugadores = o; refrescar(); }, () => { }));
-      subs.push(ALM.col('bandas', o => { S.bandas = o; refrescar(); }, () => { }));
-    }
+    if (u && S.pendiente) { const p = S.pendiente; S.pendiente = null; try { await ALM.guardar('jugadores/' + u.uid, { alias: p.alias, color: p.color, alta: new Date().toISOString() }); toast(`Bienvenido al reino, ${p.alias}.`); } catch (e) { } }
+    subs.push(ALM.col('jugadores', o => { S.jugadores = o; refrescar(); }, () => { }));
+    subs.push(ALM.col('bandas', o => { S.bandas = o; refrescar(); }, () => { }));
     S.listo = true; clearTimeout(reloj);
     if (!u && PRIVADAS.includes(ruta())) refrescar(); else refrescar();
   });

@@ -12,22 +12,42 @@ service cloud.firestore {
         && request.auth.token.email == 'alexandros@jugadores.reinotorrija.app';
     }
 
+    // ¿La banda ya tiró sus Rasgos y su Don?
+    function tiradaHecha() {
+      return resource.data.get('tiradas', null) != null;
+    }
+
+    // Lo que queda fijo tras la tirada no puede cambiar
+    function mismaTirada() {
+      return request.resource.data.get('tiradas', null) == resource.data.get('tiradas', null)
+        && request.resource.data.get('rasgos', null) == resource.data.get('rasgos', null)
+        && request.resource.data.get('don', null) == resource.data.get('don', null)
+        && request.resource.data.get('faccion', null) == resource.data.get('faccion', null)
+        && request.resource.data.get('leyenda', null) == resource.data.get('leyenda', null)
+        && request.resource.data.get('motivacion', null) == resource.data.get('motivacion', null);
+    }
+
     // Estado de la campaña: Temporada actual y Feudos. Lo ve cualquiera; solo lo cambia el organizador.
     match /campana/estado {
       allow read: if true;
       allow write: if organizador();
     }
 
-    // Perfil de cada jugador (alias y color). Lo ven los que tienen cuenta; cada uno cambia el suyo.
+    // Perfil de cada jugador (alias y color). Público; cada uno cambia el suyo.
     match /jugadores/{uid} {
-      allow read: if conectado();
+      allow read: if true;
       allow write: if organizador() || (conectado() && request.auth.uid == uid);
     }
 
-    // Banda de cada jugador y su crónica. La ven los que tienen cuenta; cada uno cambia la suya.
+    // Banda de cada jugador y su crónica. Pública; cada uno cambia la suya,
+    // pero tras tirar Rasgos y Don no puede cambiarlos (ni facción, leyenda o motivación).
+    // El organizador puede cambiarlo todo, incluido anular una tirada.
     match /bandas/{uid} {
-      allow read: if conectado();
-      allow write: if organizador() || (conectado() && request.auth.uid == uid);
+      allow read: if true;
+      allow create: if organizador() || (conectado() && request.auth.uid == uid);
+      allow update: if organizador()
+        || (conectado() && request.auth.uid == uid && (!tiradaHecha() || mismaTirada()));
+      allow delete: if organizador();
     }
 
     // Todo lo demás, cerrado.

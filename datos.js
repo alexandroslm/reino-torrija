@@ -17,22 +17,25 @@ const DONES = [
 ];
 
 const FEUDOS = [
-  { id: 'trigales', nombre: 'Marca de los Trigales', ventaja: 'En el paso de Reclutamiento post-batalla, añade 2 Levas gratis a una unidad existente.', x: 930, y: 415 },
-  { id: 'sal', nombre: 'Paso de la Sal', ventaja: 'Una vez por Temporada, contrata Mercenarios sin gastar Riqueza.', x: 1115, y: 518 },
-  { id: 'abadia', nombre: 'Abadía de las Ánimas', ventaja: 'Una vez por Temporada, repite una tirada en la Tabla de Heridas o en la de Bajas de Héroes y Monstruos.', x: 1115, y: 688 },
-  { id: 'llanuras', nombre: 'Llanuras del Pan Dorado', ventaja: 'Ignora los resultados Cosecha Pobre y Plaga y Maleficio de la Tabla del Destino.', x: 930, y: 823 },
-  { id: 'melado', nombre: 'Puerto Melado', ventaja: 'Cuando declaras Defensa, ganas +1 Riqueza adicional por el comercio marítimo.', x: 785, y: 683 },
-  { id: 'colmenares', nombre: 'Colmenares del Bosque Viejo', ventaja: 'Una vez por Temporada, ignora un resultado Gravemente Herido de tu Señor (la miel de los elfos cura).', x: 755, y: 570 }
+  { id: 'trigales', nombre: 'Marca de los Trigales', ventaja: 'En el paso de Reclutamiento post-batalla, añade 2 Levas gratis a una unidad existente.', x: 785, y: 345 },
+  { id: 'sal', nombre: 'Paso de la Sal', ventaja: 'Una vez por Temporada, contrata Mercenarios sin gastar Riqueza.', x: 985, y: 455 },
+  { id: 'abadia', nombre: 'Abadía de las Ánimas', ventaja: 'Una vez por Temporada, repite una tirada en la Tabla de Heridas o en la de Bajas de Héroes y Monstruos.', x: 992, y: 552 },
+  { id: 'llanuras', nombre: 'Llanuras del Pan Dorado', ventaja: 'Ignora los resultados Cosecha Pobre y Plaga y Maleficio de la Tabla del Destino.', x: 705, y: 573 },
+  { id: 'melado', nombre: 'Puerto Melado', ventaja: 'Cuando declaras Defensa, ganas +1 Riqueza adicional por el comercio marítimo.', x: 640, y: 482 },
+  { id: 'colmenares', nombre: 'Colmenares del Bosque Viejo', ventaja: 'Una vez por Temporada, ignora un resultado Gravemente Herido de tu Señor (la miel de los elfos cura).', x: 570, y: 370 }
 ];
-const CIUDADELA = { id: 'ciudadela', nombre: 'Ciudadela de Torrija', ventaja: '+1 Punto de Victoria de Campaña al final de cada Temporada que la conserves. Solo se toma con El Asalto a la Ciudadela: un Pretendiente con al menos 2 Feudos puede declarar Invasión contra ella. Al final de la campaña vale +3 PV.', x: 930, y: 648 };
+const CIUDADELA = { id: 'ciudadela', nombre: 'Ciudadela de Torrija', ventaja: '+1 Punto de Victoria de Campaña al final de cada Temporada que la conserves. Solo se toma con El Asalto a la Ciudadela: un Pretendiente con al menos 2 Feudos puede declarar Invasión contra ella. Al final de la campaña vale +3 PV.', x: 800, y: 500 };
 
 const LUGARES = [
-  { nombre: 'Puente del Troll', x: 1100, y: 772, esc: 9 },
-  { nombre: 'Círculo de Piedras', x: 700, y: 912, esc: 5 },
-  { nombre: 'Colina del Coloso', x: 1128, y: 598, esc: 6 },
-  { nombre: 'Torre de Valkeras', x: 610, y: 995, esc: 12 },
-  { nombre: 'Bosque Hechizado', x: 556, y: 668, esc: 10 }
+  { nombre: 'Puente del Troll', x: 990, y: 744, esc: 9 },
+  { nombre: 'Círculo de Piedras', x: 620, y: 675, esc: 5 },
+  { nombre: 'Colina del Coloso', x: 973, y: 363, esc: 6 },
+  { nombre: 'Torre de Valkeras', x: 580, y: 766, esc: 12 },
+  { nombre: 'Bosque Hechizado', x: 378, y: 420, esc: 10 }
 ];
+
+/* Zonas pulsables del mapa (coordenadas de mapa.jpg, 1536 × 1024) */
+const ZONAS = {"faccion":{"reinos":"M537,22 L601,263 L621,263 L633,256 L675,256 L682,245 L767,244 L783,238 L825,238 L842,248 L879,249 L901,259 L939,259 L952,266 L994,269 L1007,273 L1103,27 L1103,22Z","subterraneos":"M1106,22 L1007,274 L1017,289 L1040,298 L1041,340 L1057,360 L1064,395 L1104,428 L1104,453 L1127,483 L1127,507 L1118,526 L1118,543 L1112,550 L1103,550 L1092,566 L1507,452 L1507,22Z","nomuertos":"M1507,454 L1088,569 L1063,583 L1060,589 L1052,590 L1187,1001 L1191,1001 L1192,787 L1507,787Z","horda":"M1052,597 L1046,598 L1028,626 L983,628 L955,648 L925,652 L915,664 L832,668 L815,659 L794,656 L787,643 L777,642 L777,633 L773,630 L705,630 L535,986 L532,1001 L1185,1001Z","otros":"M160,483 L151,541 L241,720 L256,810 L266,817 L531,817 L532,983 L536,983 L702,636 L702,630 L691,630 L659,614 L634,612 L614,588 L595,584 L592,555 L577,554 L568,546 L555,514 L536,500 L532,474 L504,446 L501,438Z","naturaleza":"M227,22 L241,90 L181,165 L181,256 L211,360 L166,449 L161,481 L498,437 L492,418 L457,392 L457,370 L466,358 L469,322 L493,303 L500,283 L525,256 L549,256 L561,263 L599,263 L536,23Z"},"feudo":{"trigales":"M669,257 L683,382 L731,433 L762,416 L800,409 L838,416 L867,432 L955,272 L955,267 L939,260 L901,260 L879,250 L842,249 L825,239 L783,239 L767,245 L682,246 L675,257Z","sal":"M958,268 L868,431 L881,468 L877,486 L863,508 L1126,495 L1126,483 L1103,453 L1103,428 L1063,395 L1056,360 L1040,340 L1039,298 L1017,290 L1000,271Z","abadia":"M1126,496 L865,509 L845,516 L856,666 L915,663 L925,651 L955,647 L983,627 L1028,625 L1051,589 L1060,588 L1063,582 L1080,574 L1103,549 L1114,547 L1117,526 L1126,507Z","llanuras":"M599,580 L599,584 L614,587 L634,611 L659,613 L691,629 L773,629 L778,633 L778,642 L787,642 L794,655 L815,658 L832,667 L855,666 L844,519 L814,526 L775,524 L748,513 L727,492 L723,492Z","melado":"M684,384 L533,470 L537,500 L556,514 L572,549 L593,555 L595,579 L603,577 L723,491 L720,459 L731,434Z","colmenares":"M668,257 L633,257 L621,264 L561,264 L549,257 L525,257 L501,283 L494,303 L470,322 L467,358 L458,370 L458,392 L493,418 L505,446 L528,469 L535,468 L682,382Z"}};
 
 const ESCENARIOS = window.ESC;
 
@@ -300,5 +303,5 @@ const FACCIONES = [
 
 const COLORES = ['#8c2a1c', '#2f5d8a', '#4c6a2c', '#b07d1f', '#5e4b6e', '#1f6b62', '#a2562a', '#3b3b3b'];
 
-return { MOTIVACIONES, DONES, FEUDOS, CIUDADELA, LUGARES, ESCENARIOS, EVENTOS, TABLA_EVENTOS, ACCIONES, U, FACCIONES, COLORES };
+return { MOTIVACIONES, DONES, FEUDOS, CIUDADELA, LUGARES, ZONAS, ESCENARIOS, EVENTOS, TABLA_EVENTOS, ACCIONES, U, FACCIONES, COLORES };
 })();

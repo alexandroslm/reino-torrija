@@ -43,7 +43,7 @@ window.ALM = (function () {
     registrar: (u, p) => { const n = normal(u); if (mem.cuentas[n]) return fallo('auth/email-already-in-use'); if (String(p).length < 6) return fallo('auth/weak-password'); mem.cuentas[n] = { p, uid: 'u_' + n }; mem.sesion = n; persistir(); avisarAuth(); return Promise.resolve('u_' + n); },
     entrar: (u, p) => { const n = normal(u); if (!mem.cuentas[n] || mem.cuentas[n].p !== p) return fallo('auth/invalid-credential'); mem.sesion = n; persistir(); avisarAuth(); return Promise.resolve(); },
     salir: () => { mem.sesion = null; persistir(); avisarAuth(); return Promise.resolve(); },
-    col: (nombre, cb) => { const f = () => { if (!yo()) return; const o = {}; Object.keys(mem.docs).forEach(k => { const p = k.split('/'); if (p.length === 2 && p[0] === nombre) o[p[1]] = copia(mem.docs[k]); }); cb(o); }; oyentes.add(f); setTimeout(f, 0); return () => oyentes.delete(f); },
+    col: (nombre, cb) => { const f = () => { const o = {}; Object.keys(mem.docs).forEach(k => { const p = k.split('/'); if (p.length === 2 && p[0] === nombre) o[p[1]] = copia(mem.docs[k]); }); cb(o); }; oyentes.add(f); setTimeout(f, 0); return () => oyentes.delete(f); },
     doc: (ruta, cb) => { const f = () => cb(mem.docs[ruta] ? copia(mem.docs[ruta]) : null); oyentes.add(f); setTimeout(f, 0); return () => oyentes.delete(f); },
     guardar: (ruta, datos) => { if (!yo()) return fallo('permission-denied'); mem.docs[ruta] = fusion(mem.docs[ruta] || {}, datos); persistir(); avisar(); return Promise.resolve(); },
     reemplazar: (ruta, datos) => { if (!yo()) return fallo('permission-denied'); mem.docs[ruta] = copia(datos); persistir(); avisar(); return Promise.resolve(); }
