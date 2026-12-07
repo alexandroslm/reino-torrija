@@ -56,27 +56,31 @@ const ACCIONES = {
   defensa: { nombre: 'Defensa', sub: 'Descanso en tus tierras', texto: '+1 Riqueza al empezar y un reclutamiento (8 Levas, 20 Descerebrados, 4 Guerreros, 2 Guardias o 1 Criatura). Si te atacan y ganas: +1 Reputación. Podrás proponer una Alianza la Temporada siguiente.' }
 };
 
-/* Tipos de unidad: clase = categoría para los límites de campaña. porPunto = figuras por punto; coste = puntos fijos por unidad */
+/* Tipos de unidad: clase = categoría para los límites de campaña. porPunto = figuras por punto; coste = puntos de reclutamiento fijos por unidad;
+   canje = figuras que se retiran para reclutarla (1/2 punto = 2 Guardias = 4 Guerreros = 6 Levas = 1 Criatura);
+   dados = dados SAGA que genera en partida (no tiene nada que ver con su coste); solo = Banda legendaria que puede usarla */
 const U = {
-  senor: { nombre: 'Señor de la Guerra', clase: 'senor', coste: 0, fig: 1, arm: '5 (5)', agr: '8 (4)', nota: 'Obligatorio. Montado en bestia: Agresividad 10 e Imponente.' },
-  hechicero: { nombre: 'Hechicero', clase: 'heroe', coste: 1, fig: 1, arm: '3 (4)', agr: '2 (0)', nota: 'Magia, Guardaespaldas, Desarmado.' },
-  paladin: { nombre: 'Paladín', clase: 'heroe', coste: 0, fig: 1, arm: '5 (5)', agr: '5 (0)', nota: 'Retira 2 Guardias, 4 Guerreros o 6 Levas. Heroico: Agresividad 10 contra Monstruos y Criaturas.' },
-  carro: { nombre: 'Carro de Guerra', clase: 'heroe', coste: 1, fig: 1, arm: '5 (5)', agr: '4 (2)', nota: 'Carga devastadora: Agresividad 8 al cargar sin FATIGA.' },
-  behemoth: { nombre: 'Monstruo: Behemoth', clase: 'monstruo', coste: 1, fig: 1, arm: '4 (4)', agr: '14 (0)', nota: 'Imponente, Primitivo, Resistencia (2).' },
-  titan: { nombre: 'Monstruo: Titán', clase: 'monstruo', coste: 1, fig: 1, arm: '5 (5)', agr: '12 (0)', nota: 'Imponente, Primitivo, Resistencia (2), Lento.' },
-  azote: { nombre: 'Monstruo: Azote', clase: 'monstruo', coste: 1, fig: 1, arm: '4 (4)', agr: '10 (4)', nota: 'Vuela. Aliento, Imponente, Primitivo, Resistencia (2).' },
-  bipedas: { nombre: 'Criaturas bípedas', clase: 'criatura', porPunto: 2, arm: '4 (4)', agr: '5 (1)', nota: 'Unidades de 2 a 6. Imponente, Resistencia (1).' },
-  cuadrupedas: { nombre: 'Criaturas cuadrúpedas', clase: 'criatura', porPunto: 2, arm: '4 (3)', agr: '5 (1)', nota: 'Unidades de 2 a 6. Imponente, Veloz.' },
-  voladoras: { nombre: 'Criaturas voladoras', clase: 'criatura', porPunto: 2, arm: '4 (3)', agr: '4 (1)', nota: 'Unidades de 2 a 6. Vuelan.' },
-  guardias: { nombre: 'Guardias', clase: 'guardia', porPunto: 4, arm: '5 (5)', agr: '2 (1)', nota: '' },
-  guerreros: { nombre: 'Guerreros', clase: 'guerrero', porPunto: 8, arm: '4 (4)', agr: '1 (1/2)', nota: '' },
-  levas: { nombre: 'Levas', clase: 'leva', porPunto: 12, arm: '3 (3)', agr: '1/3 (1/2)', nota: 'Generan dado SAGA con 4 o más figuras.' },
-  descerebrados: { nombre: 'Descerebrados', clase: 'leva', porPunto: 20, arm: '4 (4)', agr: '1/5 (0)', nota: 'Horda, Lento. Legales con 12-24 figuras. Nunca sufren FATIGA.' },
-  enjambre: { nombre: 'Enjambre', clase: 'leva', porPunto: 12, arm: '4 (3)', agr: '1/2 (0)', nota: 'Una unidad de Levas convertida sin coste. Insignificante, Diminuto.' },
-  cazadores: { nombre: 'Cazadores', clase: 'guerrero', porPunto: 8, arm: '3 (3)', agr: '1 (0)', nota: 'Hasta la mitad de tus Guerreros. Caza: Agresividad 2 al cargar, carga L.' },
-  equipo: { nombre: 'Equipo de Destrucción', clase: 'guerrero', coste: 0, fig: 1, arm: '3 (4)', agr: '1 (3)', nota: 'Retira 2 Guerreros. Armas de fuego, Inestable y Peligroso. Máximo 2.' },
-  maquina: { nombre: 'Máquina de Guerra', clase: 'maquina', coste: 0, fig: 1, arm: '3-4 (4)', agr: '1-2 (4)', nota: 'Retira 4 Guerreros o 6 Levas. Estática, Móvil o Voladora.' },
-  lugarteniente: { nombre: 'Lugarteniente', clase: 'heroe', coste: 0, fig: 1, arm: '5 (5)', agr: '4 (2)', nota: 'Retira 1 Criatura, 2 Guardias, 4 Guerreros o 6 Levas. Uno por banda.' }
+  senor: { nombre: 'Señor de la Guerra', clase: 'senor', dados: '1', coste: 0, fig: 1, arm: '5 (5)', agr: '8 (4)', nota: 'Obligatorio. Montado en bestia: Agresividad 10 e Imponente.' },
+  hechicero: { nombre: 'Hechicero', clase: 'heroe', dados: '0', coste: 1, fig: 1, arm: '3 (4)', agr: '2 (0)', nota: 'Magia, Guardaespaldas, Desarmado.' },
+  paladin: { nombre: 'Paladín', clase: 'heroe', dados: '0', coste: 0.5, canje: '2 Guardias, 4 Guerreros o 6 Levas', fig: 1, arm: '5 (5)', agr: '5 (0)', nota: 'Heroico: Agresividad 10 contra Monstruos y Criaturas.' },
+  carro: { nombre: 'Carro de Guerra', clase: 'heroe', dados: '1', coste: 1, fig: 1, arm: '5 (5)', agr: '4 (2)', nota: 'Carga devastadora: Agresividad 8 al cargar sin FATIGA.' },
+  behemoth: { nombre: 'Monstruo: Behemoth', clase: 'monstruo', dados: '1', coste: 1, fig: 1, arm: '4 (4)', agr: '14 (0)', nota: 'Imponente, Primitivo, Resistencia (2).' },
+  titan: { nombre: 'Monstruo: Titán', clase: 'monstruo', dados: '1', coste: 1, fig: 1, arm: '5 (5)', agr: '12 (0)', nota: 'Imponente, Primitivo, Resistencia (2), Lento.' },
+  azote: { nombre: 'Monstruo: Azote', clase: 'monstruo', dados: '1', coste: 1, fig: 1, arm: '4 (4)', agr: '10 (4)', nota: 'Vuela. Aliento, Imponente, Primitivo, Resistencia (2).' },
+  bipedas: { nombre: 'Criaturas bípedas', clase: 'criatura', dados: '1', porPunto: 2, canje: '2 Guardias, 4 Guerreros o 6 Levas por Criatura', arm: '4 (4)', agr: '5 (1)', nota: 'Unidades de 2 a 6. Imponente, Resistencia (1).' },
+  cuadrupedas: { nombre: 'Criaturas cuadrúpedas', clase: 'criatura', dados: '1', porPunto: 2, canje: '2 Guardias, 4 Guerreros o 6 Levas por Criatura', arm: '4 (3)', agr: '5 (1)', nota: 'Unidades de 2 a 6. Imponente, Veloz.' },
+  voladoras: { nombre: 'Criaturas voladoras', clase: 'criatura', dados: '1', porPunto: 2, canje: '2 Guardias, 4 Guerreros o 6 Levas por Criatura', arm: '4 (3)', agr: '4 (1)', nota: 'Unidades de 2 a 6. Vuelan.' },
+  guardias: { nombre: 'Guardias', clase: 'guardia', dados: '1', porPunto: 4, arm: '5 (5)', agr: '2 (1)', nota: '' },
+  guerreros: { nombre: 'Guerreros', clase: 'guerrero', dados: '1 (4+ figuras)', porPunto: 8, arm: '4 (4)', agr: '1 (1/2)', nota: '' },
+  levas: { nombre: 'Levas', clase: 'leva', dados: '1 (6+ figuras)', porPunto: 12, arm: '3 (3)', agr: '1/3 (1/2)', nota: '' },
+  descerebrados: { nombre: 'Descerebrados', clase: 'leva', dados: '0', porPunto: 20, arm: '4 (4)', agr: '1/5 (0)', nota: 'Horda, Lento. Legales con 12-24 figuras. Nunca sufren FATIGA.' },
+  enjambre: { nombre: 'Enjambre', clase: 'leva', dados: '1 (6+ figuras)', porPunto: 12, arm: '4 (3)', agr: '1/2 (0)', nota: 'Una unidad de Levas convertida sin coste. Insignificante, Diminuto.' },
+  cazadores: { nombre: 'Cazadores', clase: 'guerrero', dados: '1 (4+ figuras)', porPunto: 8, arm: '3 (3)', agr: '1 (0)', nota: 'Hasta la mitad de tus Guerreros. Caza: Agresividad 2 al cargar, carga L.' },
+  equipo: { nombre: 'Equipo de Destrucción', clase: 'guerrero', dados: '0', coste: 0.25, canje: '2 Guerreros', fig: 1, arm: '3 (4)', agr: '1 (3)', nota: 'Armas de fuego, Inestable y Peligroso. Máximo 2.' },
+  maquina: { nombre: 'Máquina de Guerra', clase: 'maquina', dados: '0', coste: 0.5, canje: '4 Guerreros o 6 Levas', fig: 1, arm: '3-4 (4)', agr: '1-2 (4)', nota: 'Estática, Móvil o Voladora.' },
+  lugarteniente: { nombre: 'Lugarteniente', clase: 'heroe', dados: '0', coste: 0.5, canje: '1 Criatura, 2 Guardias, 4 Guerreros o 6 Levas', fig: 1, arm: '5 (5)', agr: '4 (2)', nota: 'Uno por banda.' },
+  fanaticos: { nombre: 'Fanáticos Entusiastas', clase: 'guerrero', dados: '1 (4+ figuras)', porPunto: 8, arm: '3 (3)', agr: '2 (0)', solo: 'La Orden Militante', nota: 'Unidades de 8, hasta 3. Primitivo.' },
+  carrosDinastia: { nombre: 'Carros de la Dinastía', clase: 'guardia', dados: '1', porPunto: 2, fig: 4, arm: '4 (4)', agr: '2 (2)', solo: 'La Dinastía Real de Nephren-Ka', nota: 'Una unidad de 4 a 6. Arcos compuestos, Imponente, Resistencia (1).' }
 };
 
 const FACCIONES = [
@@ -96,7 +100,7 @@ const FACCIONES = [
     ],
     terreno: ['Memorial', 'Con una unidad de 8+ figuras a MC del Memorial y ningún enemigo a C, repites 1 dado SAGA en la fase de Órdenes.'],
     magia: 'Energía y Luz', monstruos: 1, maquinas: 1,
-    tipos: ['senor', 'lugarteniente', 'paladin', 'hechicero', 'behemoth', 'titan', 'azote', 'bipedas', 'cuadrupedas', 'guardias', 'guerreros', 'levas', 'maquina'],
+    tipos: ['senor', 'lugarteniente', 'paladin', 'hechicero', 'behemoth', 'titan', 'azote', 'bipedas', 'cuadrupedas', 'guardias', 'guerreros', 'fanaticos', 'levas', 'maquina'],
     legendarias: [
       { nombre: 'El Cónclave', coste: 3, fig: 4, clase: 'guardia', texto: 'Brazo militar del Gran Colegio de Magia: 4 figuras que cuentan como Guardias. Sin Hechiceros en la banda.' },
       { nombre: 'La Increíble y Extraordinaria Máquina', coste: 2, fig: 1, clase: 'maquina', texto: 'Máquina de Guerra legendaria en una base enorme (de 150 × 100 a 200 × 150 mm).' }
@@ -135,7 +139,7 @@ const FACCIONES = [
     tipos: ['senor', 'lugarteniente', 'hechicero', 'behemoth', 'titan', 'azote', 'bipedas', 'cuadrupedas', 'guardias', 'guerreros', 'equipo', 'levas', 'maquina'],
     legendarias: [
       { nombre: 'La Excavadora', coste: 1, fig: 1, clase: 'maquina', texto: 'Máquina de Guerra Móvil que excava y transporta tropas bajo tierra; cuenta como una de tus 2 Máquinas.' },
-      { nombre: 'La Aberración Mutante', coste: 1, fig: 4, clase: 'criatura', texto: 'Promociona una unidad de hasta 4 Criaturas bípedas por 1 punto: ganan Regeneración.' }
+      { nombre: 'La Aberración Mutante', coste: 1, porPunto: 2, precio: '+1 punto sobre sus Criaturas', fig: 4, clase: 'criatura', texto: 'Promociona una unidad de hasta 4 Criaturas bípedas por 1 punto más (4 figuras: 2 + 1 = 3 puntos): ganan Regeneración.' }
     ],
     motiv: ['Túneles bajo cada villa del reino', 'Plata, sal y gemas de las minas', 'Vengar cada agravio escrito en el Libro'],
     rasgos: [
@@ -168,9 +172,9 @@ const FACCIONES = [
     ],
     terreno: ['La Cripta', 'Al usar Nigromancia sobre una unidad a C de la Cripta, la unidad gana 1 figura más.'],
     magia: 'Muerte y Tiempo', monstruos: 1, maquinas: 1,
-    tipos: ['senor', 'lugarteniente', 'hechicero', 'behemoth', 'titan', 'azote', 'bipedas', 'cuadrupedas', 'voladoras', 'guardias', 'guerreros', 'descerebrados', 'maquina'],
+    tipos: ['senor', 'lugarteniente', 'hechicero', 'behemoth', 'titan', 'azote', 'bipedas', 'cuadrupedas', 'voladoras', 'guardias', 'carrosDinastia', 'guerreros', 'descerebrados', 'maquina'],
     legendarias: [
-      { nombre: 'Espectros', coste: 0, fig: 4, clase: 'guardia', texto: 'Sustituyen a una unidad de Guardias sin coste. Aparecen cada turno, son intangibles y atraviesan al enemigo.' },
+      { nombre: 'Espectros', coste: 0, porPunto: 4, precio: 'como Guardias: 4 por punto', fig: 4, clase: 'guardia', texto: 'Sustituyen a una unidad de Guardias del mismo tamaño sin coste adicional. Aparecen cada turno, son intangibles y atraviesan al enemigo.' },
       { nombre: 'Los Cuatro Jinetes del Apocalipsis', coste: 2, fig: 4, clase: 'senor', texto: 'Son el Señor de la banda (Guardias montados). La banda no puede incluir otros Héroes.' }
     ],
     motiv: ['Un reino eterno de tumbas y vasallos sumisos', 'Los ajuares funerarios de reyes olvidados', 'Que los vivos tiemblen al oír su nombre'],

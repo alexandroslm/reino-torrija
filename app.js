@@ -73,12 +73,14 @@ const nombreDe = uid => (S.bandas[uid] && S.bandas[uid].senor) || nom(uid).senor
 
 function pts(u) {
   if (!u || !u.t) return 0;
-  if (u.t.startsWith('leg:')) { const l = legDe(u.t); return l ? l.coste : 0; }
+  if (u.t.startsWith('leg:')) { const l = legDe(u.t); return l ? Math.round((l.coste + (l.porPunto ? (Number(u.f) || 0) / l.porPunto : 0)) * 100) / 100 : 0; }
   if (u.t === 'otra') return Number(u.pts) || 0;
   const T = U[u.t]; if (!T) return 0;
   if (T.coste != null) return T.coste;
   return Math.round((Number(u.f) || 0) / T.porPunto * 100) / 100;
 }
+const num = x => String(x).replace('.', ',');
+function costeTxt(k) { const u = U[k]; if (k === 'senor') return 'gratis'; const base = u.porPunto ? u.porPunto + ' figuras por punto' : num(u.coste) + ' punto' + (u.coste === 1 ? '' : 's'); return base + (u.canje ? `<br><span class="small muted">${u.porPunto ? 'o retira' : 'retira'} ${u.canje}</span>` : ''); }
 function legDe(t) { const [, fid, i] = t.split(':'); const f = F(fid); return f && f.legendarias[Number(i)]; }
 function clase(u) { if (u.t === 'otra') return u.clase || 'guerrero'; if (u.t.startsWith('leg:')) { const l = legDe(u.t); return l ? l.clase : 'guerrero'; } return U[u.t] ? U[u.t].clase : 'guerrero'; }
 function nombreTipo(u) { if (u.t === 'otra') return 'Otra unidad'; if (u.t.startsWith('leg:')) { const l = legDe(u.t); return l ? l.nombre : 'Legendaria'; } return U[u.t] ? U[u.t].nombre : u.t; }
@@ -396,8 +398,8 @@ function vFacciones() {
       <dl class="kv"><dt>Tierra natal</dt><dd>${f.tierra}</dd><dt>Feudo vecino</dt><dd>${fe.nombre}</dd><dt>Lugarteniente</dt><dd><b>${f.lugarteniente[0]}</b>: ${f.lugarteniente[1]}</dd><dt>Escuelas de Magia</dt><dd>${f.magia}</dd><dt>Terreno Sagrado</dt><dd><b>${f.terreno[0]}</b>: ${f.terreno[1]}</dd></dl></section>
     <div class="grid g2" style="margin-top:18px">
     <section class="pliego"><h3>Reglas de facción</h3><ul>${f.reglas.map(r => `<li>${r}</li>`).join('')}</ul></section>
-    <section class="pliego"><h3>Unidades legendarias</h3>${f.legendarias.map(l => `<p><b>${l.nombre}</b> <span class="sello">${l.coste ? l.coste + (l.coste === 1 ? ' punto' : ' puntos') : 'sin coste'}</span><br>${l.texto}</p>`).join('')}<p class="small muted">Solo con el acuerdo de todos los jugadores.</p></section></div>
-    <section class="pliego" style="margin-top:18px"><h3>Tropas disponibles</h3><div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Coste</th><th>Armadura</th><th>Agresividad</th><th>Notas</th></tr></thead><tbody>${f.tipos.map(k => { const u = U[k]; const nom = k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : u.nombre; return `<tr><td><b>${nom}</b></td><td>${u.porPunto ? u.porPunto + ' figuras / punto' : u.coste ? u.coste + ' punto' : k === 'senor' ? 'incluido' : 'retira figuras'}</td><td>${u.arm}</td><td>${u.agr}</td><td class="small">${u.nota}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Armadura y Agresividad: cuerpo a cuerpo (disparo). El equipo puede modificarlas; consulta el reglamento.</p></section>
+    <section class="pliego"><h3>Unidades legendarias</h3>${f.legendarias.map(l => `<p><b>${l.nombre}</b> <span class="sello">${l.precio || l.coste + (l.coste === 1 ? ' punto' : ' puntos')}</span><br>${l.texto}</p>`).join('')}<p class="small muted">Solo con el acuerdo de todos los jugadores.</p></section></div>
+    <section class="pliego" style="margin-top:18px"><h3>Tropas disponibles</h3><div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Reclutamiento</th><th>Dados SAGA</th><th>Armadura</th><th>Agresividad</th><th>Notas</th></tr></thead><tbody>${f.tipos.map(k => { const u = U[k]; const nom = k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : u.nombre; return `<tr><td><b>${nom}</b></td><td>${f.id === 'nomuertos' && k === 'maquina' ? costeTxt(k).replace(' o 6 Levas', '') : costeTxt(k)}</td><td>${u.dados}</td><td>${u.arm}</td><td>${u.agr}</td><td class="small">${u.solo ? `Solo en ${u.solo}. ` : ''}${u.nota}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted"><b>Reclutamiento</b> es lo que cuesta en puntos al crear la banda: ½ punto = 2 Guardias = 4 Guerreros = 6 Levas = 1 Criatura. <b>Dados SAGA</b> son los que genera cada unidad al empezar tu turno en la partida; no tienen relación con su coste. ${f.id === 'nomuertos' ? 'Los Descerebrados nunca se pueden retirar para reclutar otra unidad. ' : ''}Armadura y Agresividad: cuerpo a cuerpo (disparo). El equipo puede modificarlas; consulta el reglamento.</p></section>
     <section class="pliego" style="margin-top:18px"><h3>Rasgos de los Señores</h3><p class="small muted">Los dos Rasgos se tiran al azar, una sola vez: el primero con 1D6 entre los dos de tu Motivación (1-3 el primero, 4-6 el segundo); el segundo con 1D6 en esta tabla.</p><table class="stack"><thead><tr><th>1D6</th><th>Rasgo</th><th>Motivación</th><th>Efecto</th></tr></thead><tbody>${f.rasgos.map((r, i) => `<tr><td>${i + 1}</td><td><b>${r[0]}</b></td><td>${MOTIVACIONES.find(m => m.id === mi[i]).valor}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table></section>
     <section class="pliego" style="margin-top:18px"><h3>Señores y Bandas legendarias</h3><div class="scroll"><table class="stack"><thead><tr><th>Leyenda</th><th>Tipo</th><th>Motivación</th><th>Rasgos</th><th>Notas de campaña</th></tr></thead><tbody>${f.leyendas.map(l => `<tr><td><b>${l[0]}</b></td><td>${l[1]}</td><td>${MOTIVACIONES.find(m => m.id === l[2]).nombre}</td><td>${l[3].join(', ')}</td><td class="small">${l[4]}</td></tr>`).join('')}</tbody></table></div></section>
     <section class="pliego" style="margin-top:18px"><h3>Cómo entiende la facción cada Motivación</h3><ul class="limites">${MOTIVACIONES.map((m, i) => `<li><b>${m.nombre}</b><span>${f.motiv[i]}</span></li>`).join('')}</ul></section>`;
@@ -488,7 +490,7 @@ function vBanda() {
   const fija = tirada(b);
   const mi = { tierras: [0, 1], riqueza: [2, 3], reputacion: [4, 5] }[b.motivacion] || [0, 1];
   const otras = bandasArr().filter(x => x.jugador !== S.uid);
-  const opts = [...f.tipos.map(k => [k, k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : U[k].nombre]), ...f.legendarias.map((l, i) => [`leg:${f.id}:${i}`, `${l.nombre} (legendaria)`]), ['otra', 'Otra unidad (manual)']];
+  const opts = [...f.tipos.filter(k => !U[k].solo || U[k].solo === b.leyenda).map(k => [k, k === 'lugarteniente' ? `Lugarteniente (${f.lugarteniente[0]})` : U[k].nombre]), ...f.legendarias.map((l, i) => [`leg:${f.id}:${i}`, `${l.nombre} (legendaria)`]), ['otra', 'Otra unidad (manual)']];
   const sinPermiso = !S.uid;
   return barra(mb ? 'Mira tu banda' : 'Crea tu banda', 'lista de ejército y hoja de campaña') + `<main>
     <div class="cabecera"><div><h2 style="margin:0">${mb ? esc(b.senor || 'Tu banda') : 'Crea tu banda'}</h2><p class="muted" style="margin:0">${esc(ley ? ley[0] : f.nombre)} · tierra natal: ${esc(f.tierra)}</p></div>
@@ -522,9 +524,10 @@ function vBanda() {
         <td style="min-width:170px"><input data-u="${i}" data-uk="n" maxlength="60" value="${esc(u.n)}" placeholder="${esc(T ? T.nombre : nombreTipo(u))}" aria-label="Nombre"></td>
         <td class="r"><input class="num" type="number" min="0" max="24" data-u="${i}" data-uk="f" value="${Number(u.f) || 0}" aria-label="Figuras" style="width:76px"></td>
         <td style="min-width:150px"><input data-u="${i}" data-uk="eq" maxlength="60" value="${esc(u.eq)}" placeholder="Arco, montura, arma pesada…" aria-label="Equipo"></td>
-        <td class="r">${u.t === 'otra' ? `<input class="num" type="number" min="0" step="0.5" data-u="${i}" data-uk="pts" value="${Number(u.pts) || 0}" style="width:70px" aria-label="Puntos">` : `<span data-pts="${i}">${pts(u)}</span>`}<br><span class="small" data-leg="${i}"></span></td>
+        <td class="r">${u.t === 'otra' ? `<input class="num" type="number" min="0" step="0.25" data-u="${i}" data-uk="pts" value="${Number(u.pts) || 0}" style="width:70px" aria-label="Puntos">` : `<span data-pts="${i}">${num(pts(u))}</span>`}<br><span class="small" data-leg="${i}"></span></td>
         <td><button type="button" class="btn sec mini" data-quitar="${i}" aria-label="Quitar unidad">Quitar</button></td></tr>`; }).join('')}
       </tbody></table></div>
+      <p class="small muted" style="margin:10px 0 0">Escribe las figuras que te quedan después de retirar. Ejemplo: 1 punto de Guerreros (8) del que retiras 4 para una Máquina de Guerra se apunta como 4 Guerreros (0,5) y 1 Máquina (0,5).</p>
       <p style="margin-top:12px"><button type="button" class="btn sec" id="anadir">Añadir unidad</button></p>
       <div class="campo"><label for="bNot">Notas de la banda</label><textarea id="bNot" data-k="notas" maxlength="2000">${esc(b.notas)}</textarea></div>
       <div class="fila"><button class="btn" id="guardarBanda" ${sinPermiso ? 'disabled' : ''}>${mb ? 'Guardar cambios' : 'Inscribir mi banda'}</button><span class="small muted" id="estadoGuardar">${S.sucio ? 'Hay cambios sin guardar.' : mb ? 'Todo guardado.' : ''}</span></div>
@@ -534,8 +537,8 @@ function pintarResumen() {
   const el = document.getElementById('resumen'); if (!el || !S.draft) return;
   const b = S.draft, c = calc(b);
   document.getElementById('rPoder').textContent = c.poder;
-  b.unidades.forEach((u, i) => { const p = document.querySelector(`[data-pts="${i}"]`); if (p) p.textContent = pts(u); const l = document.querySelector(`[data-leg="${i}"]`); if (l) l.innerHTML = clase(u) === 'senor' ? '' : legal(u) ? '' : '<span class="mal">No legal</span>'; });
-  el.innerHTML = `<p style="margin:0 0 8px"><b>${c.total}</b> puntos de lista <span class="muted">(inicio: ${c.inicio}, máximo 12)</span> ${c.total > 12 ? '<span class="mal">Supera 12</span>' : ''} ${c.pret ? '<span class="sello oro">Pretendiente al Trono</span>' : `<span class="small muted">· Pretendiente con Poder 16</span>`}</p>
+  b.unidades.forEach((u, i) => { const p = document.querySelector(`[data-pts="${i}"]`); if (p) p.textContent = num(pts(u)); const l = document.querySelector(`[data-leg="${i}"]`); if (l) l.innerHTML = clase(u) === 'senor' ? '' : legal(u) ? '' : '<span class="mal">No legal</span>'; });
+  el.innerHTML = `<p style="margin:0 0 8px"><b>${num(c.total)}</b> puntos de lista <span class="muted">(inicio: ${c.inicio}, máximo 12)</span> ${c.total > 12 ? '<span class="mal">Supera 12</span>' : ''} ${c.pret ? '<span class="sello oro">Pretendiente al Trono</span>' : `<span class="small muted">· Pretendiente con Poder 16</span>`}</p>
   <ul class="limites">${c.lim.map(([n, v, m, por]) => `<li><span>${n} <span class="small muted">(máx. ${m}, ${por})</span></span><span class="${v > m ? 'mal' : 'bien'}">${v} / ${m}</span></li>`).join('')}</ul>
   ${c.lim.some(l => l[1] > l[2]) ? '<p class="small mal" style="margin:6px 0 0">Una lista que supera un límite manda a casa la unidad más pequeña del tipo sobrante hasta que vuelva a ser legal.</p>' : ''}`;
 }
@@ -546,7 +549,7 @@ function fichaBanda(uid) {
     <div class="marcador">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder], ['PV', b.pv]].map(([k, v]) => `<div class="cifra"><small>${k}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>
     <dl class="kv" style="margin-top:14px"><dt>Facción</dt><dd>${esc(f.nombre)}</dd><dt>Motivación</dt><dd>${esc((MOTIVACIONES.find(m => m.id === b.motivacion) || {}).nombre || '')}</dd><dt>Estado</dt><dd>${b.estado === 'grave' ? 'Gravemente herido' : 'Sano'}</dd><dt>Feudos</dt><dd>${feudosDe(uid).map(x => esc(x.nombre)).join(', ') || 'Ninguno'}</dd>${b.rasgoExtra ? `<dt>Ganados después</dt><dd>${esc(b.rasgoExtra)}</dd>` : ''}</dl>
     <div class="small">${detalleRasgos(b)}${tirada(b) ? `<p class="muted" style="margin:4px 0 0">${esc(textoTirada(b))}</p>` : ''}</div>
-    <h3 style="margin-top:18px">Lista de ejército · ${c.total} puntos</h3><table class="stack"><thead><tr><th>Unidad</th><th>Tipo</th><th class="r">Figuras</th><th>Equipo</th><th class="r">Puntos</th></tr></thead><tbody>${(b.unidades || []).map(u => `<tr><td><b>${esc(u.n || nombreTipo(u))}</b>${legal(u) || clase(u) === 'senor' ? '' : ' <span class="mal small">No legal</span>'}</td><td>${esc(nombreTipo(u))}</td><td class="r">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="r">${pts(u)}</td></tr>`).join('')}</tbody></table>${b.notas ? `<p style="margin-top:12px">${esc(b.notas)}</p>` : ''}`;
+    <h3 style="margin-top:18px">Lista de ejército · ${num(c.total)} puntos</h3><table class="stack"><thead><tr><th>Unidad</th><th>Tipo</th><th class="r">Figuras</th><th>Equipo</th><th class="r">Puntos</th></tr></thead><tbody>${(b.unidades || []).map(u => `<tr><td><b>${esc(u.n || nombreTipo(u))}</b>${legal(u) || clase(u) === 'senor' ? '' : ' <span class="mal small">No legal</span>'}</td><td>${esc(nombreTipo(u))}</td><td class="r">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="r">${num(pts(u))}</td></tr>`).join('')}</tbody></table>${b.notas ? `<p style="margin-top:12px">${esc(b.notas)}</p>` : ''}`;
 }
 function abrirVelo(html, ancho) {
   const v = document.createElement('div'); v.className = 'velo';
