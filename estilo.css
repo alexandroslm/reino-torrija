@@ -162,3 +162,43 @@ body.enmarcado main h2{color:var(--marco)}
 .enlace:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
 .velo .pliego.ancho{width:min(920px,100%)}
 .tirada{border-top:1px solid var(--line);padding-top:12px}
+/* ---------- hoja de banda para imprimir o guardar en PDF ---------- */
+#hoja-impresion{display:none}
+@media print{
+  @page{size:A4 portrait;margin:11mm 12mm}
+  body{background:#fff!important;font-size:9.5pt}
+  body>*:not(#hoja-impresion){display:none!important}
+  body.enmarcado::after{display:none!important}
+  #hoja-impresion{display:block}
+}
+.hoja{color:#2b1d12;background:#f4ead2;padding:4mm 6mm;font:9.5pt/1.3 "Alegreya",Georgia,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hoja h1{font:24pt/1 "IM Fell English SC",Georgia,serif;color:#8c2a1c;text-align:center;margin:0 0 3pt;padding-bottom:4pt;border-bottom:3px double #b8893a}
+.hoja .h-sub{text-align:center;font:italic 9pt "IM Fell English",Georgia,serif;color:#6a5238;margin:0 0 5pt}
+.hoja h2{font:12.5pt/1.1 "IM Fell English",Georgia,serif;color:#8c2a1c;margin:6pt 0 3pt;padding-bottom:1pt;border-bottom:1px solid #b99d6e;break-after:avoid}
+.hoja h2 small{font-size:9pt;color:#6a5238}
+.hoja .h-fila{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10pt;margin-bottom:3pt}
+.hoja .h-campo{display:flex;flex-direction:column}
+.hoja .h-et{font-size:6.5pt;letter-spacing:.12em;text-transform:uppercase;color:#6a5238}
+.hoja .h-val{min-height:14pt;border-bottom:1px solid #8a7250;padding:2pt 1pt 1pt;font-size:10pt}
+.hoja .h-linea{margin:4pt 0;font-size:8.5pt}
+.hoja .h-peq{font-size:8pt;color:#4a3826}
+.hoja .h-hueco{display:inline-block;width:18mm;border-bottom:1px solid #8a7250}
+.hoja .h-hueco.largo{width:34mm}.hoja .h-hueco.corto{width:8mm}
+.hoja .h-cb{display:inline-block;width:9pt;height:9pt;border:1px solid #2b1d12;background:#fff;vertical-align:-1pt;margin:0 1pt 0 4pt;position:relative}
+.hoja .h-cb.on::after{content:"";position:absolute;left:2.5pt;top:.3pt;width:2.5pt;height:5.5pt;border:solid #8c2a1c;border-width:0 1.6pt 1.6pt 0;transform:rotate(45deg)}
+.hoja .h-cifras{display:grid;grid-template-columns:repeat(5,1fr);gap:5pt}
+.hoja .h-cifras>div{border:3px double #8a7250;background:#efe1c1;text-align:center;padding:3pt 2pt;min-height:34pt;display:flex;flex-direction:column}
+.hoja .h-cifras span{font:11pt "IM Fell English",Georgia,serif}
+.hoja .h-cifras small{font-size:6pt;color:#6a5238;line-height:1.1}
+.hoja .h-cifras b{font:18pt/1 "IM Fell English SC",Georgia,serif;margin-top:auto}
+.hoja .h-feudos{display:grid;grid-template-columns:repeat(4,1fr);gap:2pt 8pt;font-size:8.5pt}
+.hoja .h-tabla{width:100%;border-collapse:collapse;font-size:8.5pt;border:1px solid #8a7250;break-inside:auto}
+.hoja .h-tabla th{background:#e5d3a3;font:9pt "IM Fell English",Georgia,serif;text-align:left;padding:2pt 4pt;border-bottom:1px solid #8a7250}
+.hoja .h-tabla td{background:#f1e3c4;border:1px solid #cdb98f;padding:1pt 4pt;height:15pt;vertical-align:middle}
+.hoja .h-tabla tr{break-inside:avoid}
+.hoja .h-tabla tr.alta td{height:21pt}
+.hoja .h-tabla .n{width:14pt;text-align:center;color:#8a7250;font-size:7.5pt}
+.hoja .h-tabla .c{text-align:center;white-space:nowrap}
+.hoja .h-tabla td.h-acc{white-space:nowrap;font-size:8pt}
+.hoja .h-notas{white-space:pre-wrap;font-size:9pt;margin:0}
+.hoja .h-pie{text-align:right;font-size:7pt;color:#8a7250;margin:6pt 0 0}

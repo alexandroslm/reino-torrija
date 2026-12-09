@@ -530,7 +530,7 @@ function vBanda() {
       <p class="small muted" style="margin:10px 0 0">Escribe las figuras que te quedan después de retirar. Ejemplo: 1 punto de Guerreros (8) del que retiras 4 para una Máquina de Guerra se apunta como 4 Guerreros (0,5) y 1 Máquina (0,5).</p>
       <p style="margin-top:12px"><button type="button" class="btn sec" id="anadir">Añadir unidad</button></p>
       <div class="campo"><label for="bNot">Notas de la banda</label><textarea id="bNot" data-k="notas" maxlength="2000">${esc(b.notas)}</textarea></div>
-      <div class="fila"><button class="btn" id="guardarBanda" ${sinPermiso ? 'disabled' : ''}>${mb ? 'Guardar cambios' : 'Inscribir mi banda'}</button><span class="small muted" id="estadoGuardar">${S.sucio ? 'Hay cambios sin guardar.' : mb ? 'Todo guardado.' : ''}</span></div>
+      <div class="fila"><button class="btn" id="guardarBanda" ${sinPermiso ? 'disabled' : ''}>${mb ? 'Guardar cambios' : 'Inscribir mi banda'}</button><button type="button" class="btn sec" id="imprimirMia">Imprimir o guardar en PDF</button><span class="small muted" id="estadoGuardar">${S.sucio ? 'Hay cambios sin guardar.' : mb ? 'Todo guardado.' : ''}</span></div>
     </section></main>`;
 }
 function pintarResumen() {
@@ -551,6 +551,56 @@ function fichaBanda(uid) {
     <div class="small">${detalleRasgos(b)}${tirada(b) ? `<p class="muted" style="margin:4px 0 0">${esc(textoTirada(b))}</p>` : ''}</div>
     <h3 style="margin-top:18px">Lista de ejército · ${num(c.total)} puntos</h3><table class="stack"><thead><tr><th>Unidad</th><th>Tipo</th><th class="r">Figuras</th><th>Equipo</th><th class="r">Puntos</th></tr></thead><tbody>${(b.unidades || []).map(u => `<tr><td><b>${esc(u.n || nombreTipo(u))}</b>${legal(u) || clase(u) === 'senor' ? '' : ' <span class="mal small">No legal</span>'}</td><td>${esc(nombreTipo(u))}</td><td class="r">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="r">${num(pts(u))}</td></tr>`).join('')}</tbody></table>${b.notas ? `<p style="margin-top:12px">${esc(b.notas)}</p>` : ''}`;
 }
+/* ---------- HOJA IMPRIMIBLE ---------- */
+function hojaHTML(b, uid) {
+  const f = F(b.faccion) || FACCIONES[0], c = calc(b);
+  const ley = b.leyenda ? f.leyendas.find(l => l[0] === b.leyenda) : null;
+  const cb = on => `<span class="h-cb${on ? ' on' : ''}"></span>`;
+  const campo = (et, v, cls = '') => `<div class="h-campo ${cls}"><span class="h-et">${et}</span><span class="h-val">${esc(v || '')}</span></div>`;
+  const mot = MOTIVACIONES.find(m => m.id === b.motivacion);
+  const r = rasgosDe(b), don = donDe(b), td = b.tiradas || {};
+  const misF = (S.estado.feudos || {}), mio = id => uid && misF[id] === uid;
+  const us = (b.unidades || []);
+  const filas = Math.max(10, us.length);
+  const perfil = u => U[u.t] && !u.t.startsWith('leg:') ? U[u.t] : null;
+  const nomRival = o => o === 'ciudadela' ? 'Ciudadela de Torrija' : o ? (nombreDe(o) || '') : '';
+  const cambios = x => { const d = (x && x.d) || {}; return [['T', d.t], ['R', d.r], ['Rep', d.p], ['PV', d.pv]].filter(y => Number(y[1])).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(' ') + (x && x.notas ? (Object.values(d).some(Number) ? ' · ' : '') + x.notas : ''); };
+  return `<div class="hoja">
+  <h1>Hoja de control de la banda</h1>
+  <p class="h-sub">La Lucha por el Reino Torrija · la lista es pública y solo se modifica en presencia de otro jugador</p>
+  <div class="h-fila">${campo('Jugador', uid ? alias(uid) : S.usuario)}${campo('Facción o leyenda', ley ? `${f.nombre} · ${ley[0]}` : f.nombre, 'ancho')}${campo('Tierra natal', f.tierra)}</div>
+  <h2>El Señor</h2>
+  <div class="h-fila">${campo('Nombre del Señor', b.senor, 'ancho')}${campo('Motivación', mot ? `${mot.nombre} (${mot.valor})` : '')}${campo('Don del Señor', don ? `${don}${td.don ? ` (${td.don})` : ''}` : '')}</div>
+  <div class="h-fila">${campo('Rasgo de motivación', r[0] ? `${r[0]}${td.rasgo1 ? ` (${td.rasgo1})` : ''}` : '')}${campo('Rasgo tirado (1D6)', r[1] ? `${r[1]}${td.rasgo2 ? ` (${td.rasgo2.join(', ')})` : ''}` : '')}${campo('Rasgos o dones ganados después', b.rasgoExtra)}</div>
+  <p class="h-linea"><b>Estado del Señor:</b> ${cb(b.estado !== 'grave')} Sano ${cb(b.estado === 'grave')} Gravemente herido (próxima acción: Defensa) ${cb(false)} Muerto &nbsp; Agresividad perdida: <span class="h-hueco"></span></p>
+  <h2>Hoja de campaña</h2>
+  <div class="h-cifras">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder, 'Tierras + Riqueza + Reputación + unidades'], ['PV de Campaña', b.pv]].map(([k, v, n]) => `<div><span>${k}</span>${n ? `<small>${n}</small>` : ''}<b>${Number(v) || 0}</b></div>`).join('')}</div>
+  <p class="h-linea h-peq">${cb(c.pret)} Pretendiente al Trono (Poder 16 o más) &nbsp; Alianza con: <span class="h-hueco largo"></span> (Temporada <span class="h-hueco corto"></span>) &nbsp; ${cb(b.estandarte)} Estandarte de Guerra</p>
+  <h2>Feudos controlados</h2>
+  <div class="h-feudos">${[...FEUDOS, CIUDADELA].map(fe => `<span>${cb(mio(fe.id))} ${esc(fe.nombre)}</span>`).join('')}</div>
+  <h2>Unidades <small>· ${num(c.total)} puntos de lista</small></h2>
+  <table class="h-tabla"><thead><tr><th class="n"></th><th>Tipo de unidad</th><th class="c">Figuras</th><th>Equipo</th><th class="c">Armadura</th><th class="c">Agresividad</th><th>Notas</th></tr></thead><tbody>
+  ${Array.from({ length: filas }, (_, i) => { const u = us[i]; if (!u) return `<tr><td class="n">${i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`; const p = perfil(u); const nom = u.n ? `${u.n} · ${nombreTipo(u)}` : nombreTipo(u); return `<tr><td class="n">${i + 1}</td><td>${esc(nom)}</td><td class="c">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="c">${p ? p.arm : ''}</td><td class="c">${p ? p.agr : ''}</td><td>${num(pts(u))} pt${legal(u) || clase(u) === 'senor' ? '' : ' · no legal'}</td></tr>`; }).join('')}
+  </tbody></table>
+  <h2>Las seis Temporadas</h2>
+  <table class="h-tabla"><thead><tr><th class="n">T.</th><th>Acción</th><th>Rival</th><th>Escenario</th><th>Resultado</th><th>Cambios (botín, heridas, reclutas)</th></tr></thead><tbody>
+  ${Array.from({ length: NT }, (_, i) => { const x = (b.temporadas || {})[i + 1] || {}; return `<tr class="alta"><td class="n">${i + 1}</td><td class="h-acc">${cb(x.accion === 'incursion')} Inc ${cb(x.accion === 'invasion')} Inv ${cb(x.accion === 'defensa')} Def</td><td>${esc(nomRival(x.objetivo))}</td><td>${esc(x.escenario || '')}</td><td>${esc(x.resultado || '')}</td><td>${esc(cambios(x))}</td></tr>`; }).join('')}
+  </tbody></table>
+  ${b.notas ? `<h2>Notas</h2><p class="h-notas">${esc(b.notas)}</p>` : ''}
+  <p class="h-pie">Impresa el ${new Date().toLocaleDateString('es-ES')} desde la web de la campaña.</p>
+  </div>`;
+}
+function imprimirHoja(b, uid) {
+  if (!b) return;
+  let h = document.getElementById('hoja-impresion');
+  if (!h) { h = document.createElement('div'); h.id = 'hoja-impresion'; document.body.appendChild(h); }
+  h.innerHTML = hojaHTML(b, uid);
+  const t = document.title; document.title = 'Hoja de banda - ' + (b.senor || 'Reino Torrija');
+  const fin = () => { document.title = t; window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  setTimeout(() => { try { window.print(); } catch (e) { toast('Tu navegador no deja imprimir desde aquí.'); } }, 50);
+  if (uid === S.uid && S.sucio) toast('Se imprime lo que ves, aunque aún no lo hayas guardado.');
+}
 function abrirVelo(html, ancho) {
   const v = document.createElement('div'); v.className = 'velo';
   v.innerHTML = `<div class="pliego${ancho ? ' ancho' : ''}" role="dialog" aria-modal="true">${html}</div>`;
@@ -564,8 +614,9 @@ function abrirVelo(html, ancho) {
 }
 function abrirBanda(uid) {
   const b = S.bandas[uid];
-  const { v, cerrar } = abrirVelo(`<p style="text-align:right;margin:0"><button class="btn sec mini" data-cerrar="1">Cerrar</button></p>${fichaBanda(uid)}
+  const { v, cerrar } = abrirVelo(`<p class="chips" style="justify-content:flex-end;margin:0">${b ? `<button class="btn sec mini" data-imprimir="${esc(uid)}">Imprimir o guardar en PDF</button>` : ''}<button class="btn sec mini" data-cerrar="1">Cerrar</button></p>${fichaBanda(uid)}
     ${S.admin && b && tirada(b) ? '<p style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><button class="btn sec mini" id="anularTirada">Anular su tirada de Rasgos y Don</button> <span class="small muted">Solo el organizador. El jugador podrá volver a tirar.</span></p>' : ''}`, true);
+  const ip = v.querySelector('[data-imprimir]'); if (ip) ip.onclick = () => imprimirHoja(S.bandas[uid], uid);
   const an = v.querySelector('#anularTirada');
   if (an) an.onclick = async () => { an.disabled = true; if (await guardar(() => ALM.guardar('bandas/' + uid, { tiradas: null, rasgos: ['', ''], don: '' }), 'Tirada anulada.')) cerrar(); else an.disabled = false; };
 }
@@ -599,6 +650,7 @@ app.addEventListener('click', async e => {
   if (t.dataset.celda) { const [u, n] = t.dataset.celda.split('|'); return abrirCelda(u, Number(n)); }
   if (t.dataset.ver) return abrirBanda(t.dataset.ver);
   if (t.id === 'tirarRasgos') return confirmarTirada();
+  if (t.id === 'imprimirMia') return imprimirHoja(S.draft, S.uid);
   if (t.id === 'aLimpiar') { t.disabled = true; const ls = bandasArr().filter(b => !tirada(b) && ((b.rasgos || []).some(Boolean) || b.don)); let n = 0; for (const b of ls) { try { await ALM.guardar('bandas/' + b.jugador, { rasgos: ['', ''], don: '' }); n++; } catch (e) { } } toast(`Borrados en ${n} de ${ls.length} bandas.`); return refrescar(); }
   if (t.dataset.tirar) {
     const b = S.draft, f = F(b.faccion), r = d6(); S.sucio = true;
