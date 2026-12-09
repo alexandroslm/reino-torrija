@@ -556,38 +556,49 @@ function hojaHTML(b, uid) {
   const f = F(b.faccion) || FACCIONES[0], c = calc(b);
   const ley = b.leyenda ? f.leyendas.find(l => l[0] === b.leyenda) : null;
   const cb = on => `<span class="h-cb${on ? ' on' : ''}"></span>`;
-  const campo = (et, v, cls = '') => `<div class="h-campo ${cls}"><span class="h-et">${et}</span><span class="h-val">${esc(v || '')}</span></div>`;
+  const campo = (et, v) => `<div class="h-campo"><span class="h-et">${et}</span><span class="h-val">${esc(v || '')}</span></div>`;
   const mot = MOTIVACIONES.find(m => m.id === b.motivacion);
   const r = rasgosDe(b), don = donDe(b), td = b.tiradas || {};
   const misF = (S.estado.feudos || {}), mio = id => uid && misF[id] === uid;
   const us = (b.unidades || []);
-  const filas = Math.max(10, us.length);
+  const filas = Math.max(14, us.length);
   const perfil = u => U[u.t] && !u.t.startsWith('leg:') ? U[u.t] : null;
   const nomRival = o => o === 'ciudadela' ? 'Ciudadela de Torrija' : o ? (nombreDe(o) || '') : '';
   const cambios = x => { const d = (x && x.d) || {}; return [['T', d.t], ['R', d.r], ['Rep', d.p], ['PV', d.pv]].filter(y => Number(y[1])).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(' ') + (x && x.notas ? (Object.values(d).some(Number) ? ' · ' : '') + x.notas : ''); };
+  const nombre = b.senor || 'Banda sin nombre';
   return `<div class="hoja">
+  <section class="h-pag">
   <h1>Hoja de control de la banda</h1>
   <p class="h-sub">La Lucha por el Reino Torrija · la lista es pública y solo se modifica en presencia de otro jugador</p>
-  <div class="h-fila">${campo('Jugador', uid ? alias(uid) : S.usuario)}${campo('Facción o leyenda', ley ? `${f.nombre} · ${ley[0]}` : f.nombre, 'ancho')}${campo('Tierra natal', f.tierra)}</div>
+  <div class="h-fila">${campo('Jugador', uid ? alias(uid) : S.usuario)}${campo('Facción o leyenda', ley ? `${f.nombre} · ${ley[0]}` : f.nombre)}</div>
+  <div class="h-fila">${campo('Tierra natal', f.tierra)}${campo('Feudo vecino', (FEU(f.feudo) || {}).nombre)}</div>
   <h2>El Señor</h2>
-  <div class="h-fila">${campo('Nombre del Señor', b.senor, 'ancho')}${campo('Motivación', mot ? `${mot.nombre} (${mot.valor})` : '')}${campo('Don del Señor', don ? `${don}${td.don ? ` (${td.don})` : ''}` : '')}</div>
-  <div class="h-fila">${campo('Rasgo de motivación', r[0] ? `${r[0]}${td.rasgo1 ? ` (${td.rasgo1})` : ''}` : '')}${campo('Rasgo tirado (1D6)', r[1] ? `${r[1]}${td.rasgo2 ? ` (${td.rasgo2.join(', ')})` : ''}` : '')}${campo('Rasgos o dones ganados después', b.rasgoExtra)}</div>
-  <p class="h-linea"><b>Estado del Señor:</b> ${cb(b.estado !== 'grave')} Sano ${cb(b.estado === 'grave')} Gravemente herido (próxima acción: Defensa) ${cb(false)} Muerto &nbsp; Agresividad perdida: <span class="h-hueco"></span></p>
+  <div class="h-fila">${campo('Nombre del Señor', b.senor)}${campo('Motivación', mot ? `${mot.nombre} (${mot.valor})` : '')}</div>
+  <div class="h-fila">${campo('Rasgo de motivación', r[0] ? `${r[0]}${td.rasgo1 ? ` (${td.rasgo1})` : ''}` : '')}${campo('Rasgo tirado (1D6)', r[1] ? `${r[1]}${td.rasgo2 ? ` (${td.rasgo2.join(', ')})` : ''}` : '')}</div>
+  <div class="h-fila">${campo('Don del Señor', don ? `${don}${td.don ? ` (${td.don})` : ''}` : '')}${campo('Rasgos o dones ganados después', b.rasgoExtra)}</div>
+  <p class="h-linea"><b>Estado del Señor:</b> ${cb(b.estado !== 'grave')} Sano ${cb(b.estado === 'grave')} Gravemente herido (próxima acción: Defensa) ${cb(false)} Muerto</p>
+  <p class="h-linea">Agresividad perdida: <span class="h-hueco"></span></p>
   <h2>Hoja de campaña</h2>
-  <div class="h-cifras">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder, 'Tierras + Riqueza + Reputación + unidades'], ['PV de Campaña', b.pv]].map(([k, v, n]) => `<div><span>${k}</span>${n ? `<small>${n}</small>` : ''}<b>${Number(v) || 0}</b></div>`).join('')}</div>
-  <p class="h-linea h-peq">${cb(c.pret)} Pretendiente al Trono (Poder 16 o más) &nbsp; Alianza con: <span class="h-hueco largo"></span> (Temporada <span class="h-hueco corto"></span>) &nbsp; ${cb(b.estandarte)} Estandarte de Guerra</p>
+  <div class="h-cifras">${[['Tierras', b.tierras], ['Riqueza', b.riqueza], ['Reputación', b.reputacion], ['Poder', c.poder, 'Tierras + Riqueza + Reputación + unidades'], ['PV', b.pv, 'de Campaña']].map(([k, v, n]) => `<div><span>${k}</span><small>${n || '&nbsp;'}</small><b>${Number(v) || 0}</b></div>`).join('')}</div>
+  <p class="h-linea">${cb(c.pret)} Pretendiente al Trono (Poder 16 o más) &nbsp;&nbsp; ${cb(b.estandarte)} Estandarte de Guerra</p>
+  <p class="h-linea">Alianza con: <span class="h-hueco largo"></span> &nbsp; Temporada: <span class="h-hueco corto"></span></p>
   <h2>Feudos controlados</h2>
   <div class="h-feudos">${[...FEUDOS, CIUDADELA].map(fe => `<span>${cb(mio(fe.id))} ${esc(fe.nombre)}</span>`).join('')}</div>
+  <h2>Notas</h2>
+  <div class="h-notas">${b.notas ? `<p>${esc(b.notas)}</p>` : ''}<div class="h-renglones"></div></div>
+  </section>
+  <section class="h-pag">
+  <p class="h-cab2">Hoja de control de la banda · <b>${esc(nombre)}</b> · ${esc(ley ? ley[0] : f.nombre)}</p>
   <h2>Unidades <small>· ${num(c.total)} puntos de lista</small></h2>
-  <table class="h-tabla"><thead><tr><th class="n"></th><th>Tipo de unidad</th><th class="c">Figuras</th><th>Equipo</th><th class="c">Armadura</th><th class="c">Agresividad</th><th>Notas</th></tr></thead><tbody>
-  ${Array.from({ length: filas }, (_, i) => { const u = us[i]; if (!u) return `<tr><td class="n">${i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`; const p = perfil(u); const nom = u.n ? `${u.n} · ${nombreTipo(u)}` : nombreTipo(u); return `<tr><td class="n">${i + 1}</td><td>${esc(nom)}</td><td class="c">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="c">${p ? p.arm : ''}</td><td class="c">${p ? p.agr : ''}</td><td>${num(pts(u))} pt${legal(u) || clase(u) === 'senor' ? '' : ' · no legal'}</td></tr>`; }).join('')}
+  <table class="h-tabla"><thead><tr><th class="n"></th><th>Tipo de unidad</th><th class="c">Figuras</th><th>Equipo</th><th class="c">Armadura</th><th class="c">Agresividad</th><th class="c">Puntos</th></tr></thead><tbody>
+  ${Array.from({ length: filas }, (_, i) => { const u = us[i]; if (!u) return `<tr><td class="n">${i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`; const p = perfil(u); const nom = u.n ? `${u.n} · ${nombreTipo(u)}` : nombreTipo(u); return `<tr><td class="n">${i + 1}</td><td>${esc(nom)}${legal(u) || clase(u) === 'senor' ? '' : ' <i>(no legal)</i>'}</td><td class="c">${Number(u.f) || 0}</td><td>${esc(u.eq)}</td><td class="c">${p ? p.arm : ''}</td><td class="c">${p ? p.agr : ''}</td><td class="c">${num(pts(u))}</td></tr>`; }).join('')}
   </tbody></table>
   <h2>Las seis Temporadas</h2>
   <table class="h-tabla"><thead><tr><th class="n">T.</th><th>Acción</th><th>Rival</th><th>Escenario</th><th>Resultado</th><th>Cambios (botín, heridas, reclutas)</th></tr></thead><tbody>
-  ${Array.from({ length: NT }, (_, i) => { const x = (b.temporadas || {})[i + 1] || {}; return `<tr class="alta"><td class="n">${i + 1}</td><td class="h-acc">${cb(x.accion === 'incursion')} Inc ${cb(x.accion === 'invasion')} Inv ${cb(x.accion === 'defensa')} Def</td><td>${esc(nomRival(x.objetivo))}</td><td>${esc(x.escenario || '')}</td><td>${esc(x.resultado || '')}</td><td>${esc(cambios(x))}</td></tr>`; }).join('')}
+  ${Array.from({ length: NT }, (_, i) => { const x = (b.temporadas || {})[i + 1] || {}; return `<tr class="alta"><td class="n">${i + 1}</td><td class="h-acc">${cb(x.accion === 'incursion')} Inc<br>${cb(x.accion === 'invasion')} Inv<br>${cb(x.accion === 'defensa')} Def</td><td>${esc(nomRival(x.objetivo))}</td><td>${esc(x.escenario || '')}</td><td>${esc(x.resultado || '')}</td><td>${esc(cambios(x))}</td></tr>`; }).join('')}
   </tbody></table>
-  ${b.notas ? `<h2>Notas</h2><p class="h-notas">${esc(b.notas)}</p>` : ''}
   <p class="h-pie">Impresa el ${new Date().toLocaleDateString('es-ES')} desde la web de la campaña.</p>
+  </section>
   </div>`;
 }
 function imprimirHoja(b, uid) {
