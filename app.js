@@ -541,6 +541,10 @@ function vEscenarios() {
         <div>${sec('Atacante y defensor', e.fuerzas)}${sec('Mesa y escenografía', e.mesa)}${sec('Despliegue', e.despliegue)}</div>
         <div>${sec('Objetivos y reglas especiales', e.objetivos)}${sec('Cómo se gana', e.victoria)}${sec('Retirada', e.retirada)}</div>
       </div>
+      <details class="retirada-gen" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><summary><b>Control de objetivos: reglas para todos los escenarios</b></summary>
+      <p class="small" style="margin:8px 0 4px"><b>Quién puede controlar:</b> unidades de 4 figuras o más, unidades de Criaturas de 2 figuras o más, Héroes, Monstruos y Máquinas de Guerra. Una unidad agotada no controla.</p>
+      <p class="small" style="margin:0 0 4px"><b>Cuándo controlas:</b> si tienes a C del objetivo una unidad que pueda controlar y el rival no tiene ninguna.</p>
+      <p class="small" style="margin:0"><b>Cuándo se puntúa:</b> salvo que el escenario diga otra cosa, el control se comprueba al final del turno del rival. Para puntuar tienes que seguir allí después de que el rival haya podido moverse, cargar o disparar contra ti. Llegar, puntuar y marcharse en tu propio turno no sirve, ni siquiera volando.</p></details>
       <details class="retirada-gen" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><summary><b>Retirada ordenada: reglas para todos los escenarios</b></summary>
       <p class="small" style="margin:8px 0 4px">Al final de uno de tus turnos, a partir del turno 3, puedes dar la partida por perdida si se cumple una de estas condiciones: tu Señor ha sido eliminado; te quedan sobre la mesa 2 unidades o menos, sin contar al Señor; vas 10 o más puntos de masacre por detrás; o se cumple la condición de retirada del escenario para tu papel.</p>
       <p class="small" style="margin:0 0 4px">La partida termina y gana el rival. Tú pierdes, pero tu Señor no tira en la columna de Banda perdedora (si fue eliminado, tira en la de Banda vencedora) y las unidades sufren una baja permanente por cada 6 figuras eliminadas, en lugar de 4. Héroes, Monstruos y Máquinas tiran con normalidad.</p>

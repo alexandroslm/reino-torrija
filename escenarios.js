@@ -165,7 +165,7 @@ window.ESC = [
   "mesa": "El Terreno Sagrado del defensor (o un santuario de C × C) en el centro. Resto con el Método Universal.",
   "fuerzas": "El atacante es el incursor; el defensor, el guardián del santuario.",
   "despliegue": "El defensor despliega toda su banda a M o menos del santuario. Después el atacante despliega a L o menos de su borde. El atacante juega primero.",
-  "objetivos": "Al final de cada turno del atacante, si tiene una unidad en contacto con el santuario y no hay ninguna unidad del defensor a C de él, coloca un marcador de Profanación. Las unidades del defensor a M del santuario tienen +1 dado de defensa en Cuerpo a cuerpo.",
+  "objetivos": "Desde su turno 2, al inicio de cada turno del atacante, si tiene en contacto con el santuario una unidad que pueda controlar (ver Control de objetivos) y no hay ninguna unidad del defensor a C de él, coloca un marcador de Profanación. Así, la unidad tiene que aguantar allí todo el turno del defensor. Las unidades del defensor a M del santuario tienen +1 dado de defensa en Cuerpo a cuerpo.",
   "victoria": "Con 3 marcadores de Profanación gana el atacante. Si el defensor mata al Señor atacante, gana el defensor. Si no ocurre ninguna de las dos, puntos de masacre.",
   "plano": [
    {
@@ -295,8 +295,8 @@ window.ESC = [
   "mesa": "5 piedras (marcadores de 4 cm): una en el centro y cuatro a L del centro, una hacia cada esquina. Nada de terreno a menos de C de ellas.",
   "fuerzas": "En Invasión, el atacante es el invasor y el defensor, el dueño o la guarnición. En Campo de batalla, el atacante es el agresor.",
   "despliegue": "Alternado, unidad a unidad y empezando el defensor, a L o menos de cada borde. El atacante juega primero.",
-  "objetivos": "Controlas una piedra si tienes a C de ella una unidad de 4 figuras o más, un Héroe o un Monstruo, y el enemigo no. Un Hechicero a C de una piedra que controle su bando puede volver a lanzar un dado de Magia por hechizo.",
-  "victoria": "Desde el turno 2, al final de cada turno de cada jugador, ese jugador gana 1 punto por cada piedra que controle (2 por la central). Gana quien tenga más puntos de piedras; a igualdad, puntos de masacre.",
+  "objetivos": "Cada piedra se controla como dice Control de objetivos. Un Hechicero a C de una piedra que controle su bando puede volver a lanzar un dado de Magia por hechizo.",
+  "victoria": "Desde el turno 2, al final del turno de cada jugador, su rival gana 1 punto por cada piedra que controle (2 por la central). Es decir, puntúas las piedras que sigues teniendo después de que el rival haya jugado. Gana quien tenga más puntos de piedras; a igualdad, puntos de masacre.",
   "plano": [
    {
     "z": "zona",
@@ -559,7 +559,7 @@ window.ESC = [
   "mesa": "Un río de lado corto a lado corto por el centro, intransitable, con un puente en el centro y un vado (terreno accidentado) a L de él.",
   "fuerzas": "En Encuentro, el atacante es quien declaró la Incursión contra el otro (si fue mutua, 1D6). En Emboscada, el atacante es el invasor.",
   "despliegue": "Alternado, unidad a unidad y empezando el defensor, a M o menos de cada borde. El atacante juega primero.",
-  "objetivos": "La primera vez que una unidad entra en el puente, lanza 1D6: con 1-2 el troll la ataca y sufre 1D3 bajas; con 3-6 paga el peaje y no pasa nada. Controlas el puente si tienes una unidad a C de él y el enemigo no.",
+  "objetivos": "La primera vez que una unidad entra en el puente, lanza 1D6: con 1-2 el troll la ataca y sufre 1D3 bajas; con 3-6 paga el peaje y no pasa nada. El puente se controla como dice Control de objetivos.",
   "victoria": "Puntos de masacre; quien controle el puente al final suma +5.",
   "plano": [
    {
@@ -607,7 +607,7 @@ window.ESC = [
     "t": "L"
    }
   ],
-  "retirada": "Cualquiera de los dos, si el rival ha controlado el puente al final de dos de sus turnos seguidos."
+  "retirada": "Cualquiera de los dos, si el rival controla el puente al final de dos de tus turnos seguidos."
  },
  {
   "n": "Emboscada en el Bosque Hechizado",
