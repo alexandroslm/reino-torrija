@@ -111,13 +111,68 @@ function calc(b) {
   ];
   return { poder, total, pret, lim, inicio, legales: leg.length };
 }
+const esFeudoObj = o => !!o && (o === 'ciudadela' || String(o).startsWith('feudo:'));
+const feudoIdDe = o => o === 'ciudadela' ? 'ciudadela' : String(o).slice(6);
+const duenoDe = fid => (S.estado.feudos || {})[fid] || '';
+const accDe = (b, t) => (b && b.temporadas && b.temporadas[t]) || {};
+function nombreObjetivo(o) {
+  if (!o) return '';
+  if (esFeudoObj(o)) { const fe = FEU(feudoIdDe(o)); return fe ? fe.nombre : o; }
+  return nombreBanda(S.bandas[o]) || alias(o);
+}
+function feudosInvadibles(uid) {
+  const b = S.bandas[uid]; if (!b) return [];
+  const f = F(b.faccion) || FACCIONES[0];
+  const mios = feudosDe(uid).map(x => x.id).filter(x => x !== 'ciudadela');
+  const ok = new Set();
+  const vecinos = id => { const k = FEUDOS.findIndex(x => x.id === id); return k < 0 ? [] : [FEUDOS[k].id, FEUDOS[(k + 5) % 6].id, FEUDOS[(k + 1) % 6].id]; };
+  if (rasgosDe(b).includes('Excavador Infatigable')) FEUDOS.forEach(x => ok.add(x.id));
+  vecinos(f.feudo).forEach(id => ok.add(id));
+  mios.forEach(id => vecinos(id).forEach(v => ok.add(v)));
+  mios.forEach(id => ok.delete(id));
+  return FEUDOS.filter(x => ok.has(x.id));
+}
+// Todas las batallas de una Temporada: pugnas, asaltos a Feudos e Incursiones
+function batallasDe(t) {
+  const bs = bandasArr(), out = [], inv = {};
+  bs.forEach(b => { const c = accDe(b, t); if (c.accion === 'invasion' && esFeudoObj(c.objetivo)) (inv[feudoIdDe(c.objetivo)] = inv[feudoIdDe(c.objetivo)] || []).push(b); });
+  const ocupados = new Set();
+  bs.forEach(b => { const c = accDe(b, t); if (c.accion && c.accion !== 'defensa' && c.objetivo) { ocupados.add(b.jugador); if (!esFeudoObj(c.objetivo)) ocupados.add(c.objetivo); } });
+  Object.keys(inv).forEach(fid => { const d = duenoDe(fid); if (d) ocupados.add(d); });
+  const libres = bs.filter(b => !ocupados.has(b.jugador) && (accDe(b, t).accion || 'defensa') === 'defensa').sort((a, z) => calc(a).poder - calc(z).poder);
+  Object.entries(inv).forEach(([fid, lista]) => {
+    const fe = FEU(fid), dueno = duenoDe(fid);
+    const accDueno = dueno && S.bandas[dueno] ? (accDe(S.bandas[dueno], t).accion || 'defensa') : 'defensa';
+    const letra = fid === 'ciudadela' ? 'X' : TABLA_EVENTOS.invasion[accDueno];
+    if (lista.length > 1) out.push({ tipo: 'pugna', feudo: fe, aspirantes: lista, letra: 'F' });
+    const guarnicion = dueno ? null : (libres.shift() || null);
+    out.push({ tipo: 'asalto', feudo: fe, aspirantes: lista, dueno, guarnicion, letra });
+  });
+  const vistos = new Set();
+  bs.forEach(b => {
+    const c = accDe(b, t);
+    if (!c.objetivo || esFeudoObj(c.objetivo) || !(c.accion === 'incursion' || c.accion === 'invasion')) return;
+    const o = S.bandas[c.objetivo], oc = accDe(o, t);
+    const clave = [b.jugador, c.objetivo].sort().join('|');
+    const mutua = oc.objetivo === b.jugador && oc.accion === c.accion;
+    if (mutua && vistos.has(clave)) return; vistos.add(clave);
+    const letra = TABLA_EVENTOS[c.accion][oc.accion || 'defensa'];
+    const atacante = mutua ? null : (oc.accion === 'invasion' && c.accion === 'incursion') ? c.objetivo : b.jugador;
+    out.push({ tipo: 'rival', a: b, uidD: c.objetivo, letra, atacante, mutua });
+  });
+  return out;
+}
 function evento(b, t) {
-  const c = b.temporadas && b.temporadas[t]; if (!c || !c.accion) return null;
+  const c = accDe(b, t); if (!c.accion) return null;
   if (c.accion === 'defensa') return 'A';
-  if (c.objetivo === 'ciudadela') return 'X';
-  const o = S.bandas[c.objetivo]; const oc = o && o.temporadas && o.temporadas[t];
-  if (!oc || !oc.accion) return null;
-  return TABLA_EVENTOS[c.accion][oc.accion];
+  if (esFeudoObj(c.objetivo)) {
+    const fid = feudoIdDe(c.objetivo);
+    if (bandasArr().filter(x => { const y = accDe(x, t); return y.accion === 'invasion' && esFeudoObj(y.objetivo) && feudoIdDe(y.objetivo) === fid; }).length > 1) return 'F';
+    if (fid === 'ciudadela') return 'X';
+    const d = duenoDe(fid); return TABLA_EVENTOS.invasion[d && S.bandas[d] ? (accDe(S.bandas[d], t).accion || 'defensa') : 'defensa'];
+  }
+  const o = S.bandas[c.objetivo]; const oc = accDe(o, t);
+  return TABLA_EVENTOS[c.accion][oc.accion || 'defensa'];
 }
 function puedeVer(b, t) { return S.admin || b.jugador === S.uid || revelada(t) || t < temporada(); }
 function toast(msg) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3800); }
@@ -255,16 +310,16 @@ function pintarFicha() {
     let lindes = '';
     if (id !== 'ciudadela') { const i = FEUDOS.findIndex(x => x.id === id); lindes = `<dt>Linda con</dt><dd>${esc(FEUDOS[(i + 5) % 6].nombre)}, ${esc(FEUDOS[(i + 1) % 6].nombre)}, la Ciudadela y ${esc(FACCIONES.find(f => f.sector === i).nombre)}</dd>`; }
     el.innerHTML = `<p class="small muted" style="margin:0">${id === 'ciudadela' ? 'Capital del reino' : 'Feudo del Reino Torrija'}</p><h3>${esc(fe.nombre)}</h3>
-    <dl class="kv"><dt>Controlado por</dt><dd>${dueño ? `<span class="dot" style="background:${esc(colorJ(dueño))}"></span> ${esc(nombreDe(dueño))}` : 'Neutral (la Regencia)'}</dd>${lindes}</dl>
+    <dl class="kv"><dt>Controlado por</dt><dd>${dueño ? `<span class="dot" style="background:${esc(colorJ(dueño))}"></span> ${esc(nombreDe(dueño))}` : 'Bajo la Regencia (sin señor)'}</dd>${lindes}</dl>
     <p><b>Ventaja mientras lo controlas:</b> ${esc(fe.ventaja)}</p>
-    ${id !== 'ciudadela' ? '<p class="small muted">Se conquista ganando una batalla en la que declaraste Invasión. Cada Feudo vale +1 PV al final de la campaña.</p>' : ''}`;
+    ${id !== 'ciudadela' ? '<p class="small muted">Se conquista declarando Invasión contra él y ganando el asalto. Pueden invadirlo las bandas de las tierras natales vecinas y quien controle un Feudo contiguo. Si varios lo invaden a la vez, antes luchan entre ellos. Cada Feudo vale +1 PV al final de la campaña.</p>' : ''}`;
   } else if (s.startsWith('l:')) {
     const l = LUGARES[Number(s.slice(2))], e = ESCENARIOS[l.esc - 1];
     el.innerHTML = `<p class="small muted" style="margin:0">Lugar de escenario</p><h3>${esc(l.nombre)}</h3><p><b>${l.esc}. ${esc(e.n)}</b> <span class="sello">${esc(e.tipo)}</span></p><p>${esc(e.resumen)}</p><p><button class="btn sec mini" data-esc="${l.esc - 1}">Ver el escenario</button></p><p class="small muted">Usadlo para ambientar las partidas que se jueguen cerca.</p>`;
   } else {
     el.innerHTML = `<h3>El corazón del continente</h3><p>El Reino Torrija ocupa el centro: la Ciudadela rodeada por seis Feudos. Cada Feudo linda con la tierra natal de una facción.</p>
     <p class="small muted">Las banderas de colores marcan los Feudos ya conquistados.</p>
-    <ul class="limites">${[...FEUDOS, CIUDADELA].map(fe => { const u = S.estado.feudos && S.estado.feudos[fe.id]; return `<li><span>${esc(fe.nombre)}</span><span>${u ? `<span class="dot" style="background:${esc(colorJ(u))}"></span> ${esc(alias(u))}` : '<span class="muted">Neutral</span>'}</span></li>`; }).join('')}</ul>`;
+    <ul class="limites">${[...FEUDOS, CIUDADELA].map(fe => { const u = S.estado.feudos && S.estado.feudos[fe.id]; return `<li><span>${esc(fe.nombre)}</span><span>${u ? `<span class="dot" style="background:${esc(colorJ(u))}"></span> ${esc(alias(u))}` : '<span class="muted">Bajo la Regencia</span>'}</span></li>`; }).join('')}</ul>`;
   }
 }
 
@@ -276,7 +331,7 @@ function celda(b, t) {
   if (!c.accion && !c.resultado) h = '<span class="muted">—</span>';
   else if (!puedeVer(b, t)) h = '<span class="sello">Sellada</span>';
   else {
-    const ob = c.objetivo === 'ciudadela' ? 'la Ciudadela' : c.objetivo ? nombreBanda(S.bandas[c.objetivo]) || alias(c.objetivo) : '';
+    const ob = nombreObjetivo(c.objetivo);
     const ev = (revelada(t) || t < temporada()) ? evento(b, t) : null;
     const d = c.d || {}, ds = [['T', d.t], ['R', d.r], ['Rep', d.p], ['PV', d.pv]].filter(x => Number(x[1])).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(' ');
     h = `${c.accion ? `<span class="acc ${esc(c.accion)}">${ACCIONES[c.accion] ? ACCIONES[c.accion].nombre : ''}</span>` : ''}${ob ? ` <span class="small">→ ${esc(ob)}</span>` : ''}
@@ -284,15 +339,27 @@ function celda(b, t) {
   }
   return `<button class="celda" ${editable ? `data-celda="${esc(b.jugador)}|${t}"` : 'disabled'}>${h}</button>`;
 }
+function lineaBatalla(x) {
+  const L = x.letra && EVENTOS[x.letra] ? `<br><span class="letra">${x.letra}</span>${esc(EVENTOS[x.letra].nombre)}: <span class="small">${esc(EVENTOS[x.letra].esc)}</span>` : '';
+  const nb = b => `<b>${esc(nombreBanda(b))}</b>`;
+  if (x.tipo === 'pugna') return `<li style="display:block"><span class="sello">Pugna de aspirantes</span> por <b>${esc(x.feudo.nombre)}</b>: ${x.aspirantes.map(nb).join(', ')}${x.aspirantes.length > 2 ? ' (los dos de menos Poder empiezan; con 4 o más, emparejados al azar)' : ''}. El ganador asalta el Feudo.${L}<br><span class="small muted">Atacante: se tira 1D6.</span></li>`;
+  if (x.tipo === 'asalto') {
+    const inv = x.aspirantes.length > 1 ? 'el ganador de la pugna' : nombreBanda(x.aspirantes[0]);
+    const def = x.dueno ? `<b>${esc(nombreDe(x.dueno))}</b>, su dueño` : `la <b>guarnición de la Regencia</b>${x.guarnicion ? `, que lleva <b>${esc(nombreBanda(x.guarnicion))}</b> (${esc(alias(x.guarnicion.jugador))})` : ' (la asigna el organizador)'}`;
+    return `<li style="display:block"><span class="sello oro">Asalto</span> a <b>${esc(x.feudo.nombre)}</b>: ${x.aspirantes.length > 1 ? esc(inv) : `<b>${esc(inv)}</b>`} invade; defiende ${def}.${L}<br><span class="small muted">Atacante: el invasor.</span></li>`;
+  }
+  const at = x.atacante ? nombreDe(x.atacante) : '';
+  return `<li style="display:block">${nb(x.a)} <span class="acc ${x.a.temporadas[temporada()] ? esc(x.a.temporadas[temporada()].accion) : ''}">${esc((ACCIONES[accDe(x.a, temporada()).accion] || {}).nombre || '')}</span> contra <b>${esc(nombreDe(x.uidD))}</b>${x.mutua ? ' (mutua)' : ''}${L}<br><span class="small muted">Atacante: ${x.atacante ? esc(at) : 'se tira 1D6'}.</span></li>`;
+}
 function vCampana() {
   const t = temporada();
   const bs = bandasArr().map(b => ({ b, c: calc(b) })).sort((a, z) => (Number(z.b.pv) || 0) - (Number(a.b.pv) || 0) || z.c.poder - a.c.poder);
-  const batallas = bandasArr().filter(b => { const c = b.temporadas && b.temporadas[t]; return c && c.accion && c.accion !== 'defensa' && c.objetivo; });
+  const batallas = batallasDe(t);
   const admin = S.admin ? `<section class="pliego" style="margin-top:22px"><h3>Mesa del organizador</h3>
     <div class="fila"><div><label for="aTemp">Temporada actual</label><select id="aTemp">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === t ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <div><label for="aRev">Acciones de la Temporada ${t}</label><select id="aRev"><option value="0" ${!revelada(t) ? 'selected' : ''}>Selladas (se pueden cambiar)</option><option value="1" ${revelada(t) ? 'selected' : ''}>Reveladas (cerradas)</option></select></div></div>
     <h3 style="margin-top:16px;font-size:19px">Control de los Feudos</h3>
-    <div class="grid g3">${[...FEUDOS, CIUDADELA].map(fe => `<div><label for="aF-${fe.id}">${esc(fe.nombre)}</label><select id="aF-${fe.id}" data-feudo="${fe.id}"><option value="">Neutral</option>${bandasArr().map(b => `<option value="${esc(b.jugador)}" ${S.estado.feudos && S.estado.feudos[fe.id] === b.jugador ? 'selected' : ''}>${esc(nombreBanda(b))} (${esc(alias(b.jugador))})</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="grid g3">${[...FEUDOS, CIUDADELA].map(fe => `<div><label for="aF-${fe.id}">${esc(fe.nombre)}</label><select id="aF-${fe.id}" data-feudo="${fe.id}"><option value="">Bajo la Regencia</option>${bandasArr().map(b => `<option value="${esc(b.jugador)}" ${S.estado.feudos && S.estado.feudos[fe.id] === b.jugador ? 'selected' : ''}>${esc(nombreBanda(b))} (${esc(alias(b.jugador))})</option>`).join('')}</select></div>`).join('')}</div>
     <p style="margin-top:14px"><button class="btn" id="aGuardar">Guardar cambios del organizador</button></p>
     <p class="small" style="margin-top:6px">${(() => { const n = bandasArr().filter(b => !tirada(b) && ((b.rasgos || []).some(Boolean) || b.don)).length; return n ? `<button class="btn sec mini" id="aLimpiar">Borrar Rasgos y Dones elegidos a mano (${n} banda${n > 1 ? 's' : ''})</button> <span class="muted">Esas bandas tendrán que tirarlos al azar.</span>` : '<span class="muted">Ninguna banda tiene Rasgos o Dones sin tirar al azar.</span>'; })()}</p>
     <p class="small muted">Como organizador puedes corregir cualquier casilla del registro.</p></section>` : '';
@@ -304,7 +371,7 @@ function vCampana() {
       ${Array.from({ length: Math.max(NT, t) }, (_, i) => `<td>${celda(b, i + 1)}</td>`).join('')}
       <td class="r">${Number(b.tierras) || 0}</td><td class="r">${Number(b.riqueza) || 0}</td><td class="r">${Number(b.reputacion) || 0}</td><td class="r">${c.poder}</td><td class="r"><b>${Number(b.pv) || 0}</b></td></tr>`).join('') : `<tr><td colspan="12" class="muted">Aún no hay bandas. Cada jugador la crea en «Crea tu banda».</td></tr>`}</tbody></table></div></section>
     <div class="grid g2" style="margin-top:22px">
-    <section class="pliego"><h3>Batallas de la Temporada ${t}</h3>${revelada(t) || S.admin ? (batallas.length ? `<ul class="limites">${batallas.map(b => { const c = b.temporadas[t]; const ev = evento(b, t); const ob = c.objetivo === 'ciudadela' ? 'la Ciudadela de Torrija' : nombreBanda(S.bandas[c.objetivo]) || alias(c.objetivo); return `<li style="display:block"><b>${esc(nombreBanda(b))}</b> <span class="acc ${c.accion}">${ACCIONES[c.accion].nombre}</span> contra <b>${esc(ob)}</b><br>${ev ? `<span class="letra">${ev}</span>${esc(EVENTOS[ev].nombre)}: <span class="small">${esc(EVENTOS[ev].esc)}</span>` : '<span class="small muted">Falta la acción del objetivo.</span>'}</li>`; }).join('')}</ul>` : '<p class="muted">Nadie ha declarado Incursión ni Invasión todavía.</p>') + (S.admin && !revelada(t) ? '<p class="small muted">Solo tú ves esta lista hasta que reveles las acciones.</p>' : '') : '<p class="muted">Las acciones siguen selladas. Las batallas aparecerán cuando el organizador las revele.</p>'}</section>
+    <section class="pliego"><h3>Batallas de la Temporada ${t}</h3>${revelada(t) || S.admin ? (batallas.length ? `<ul class="limites">${batallas.map(lineaBatalla).join('')}</ul>` : '<p class="muted">Nadie ha declarado Incursión ni Invasión todavía.</p>') + (S.admin && !revelada(t) ? '<p class="small muted">Solo tú ves esta lista hasta que reveles las acciones.</p>' : '') : '<p class="muted">Las acciones siguen selladas. Las batallas aparecerán cuando el organizador las revele.</p>'}</section>
     <section class="pliego"><h3>Tabla de Eventos</h3><table><thead><tr><th>Tu acción \\ la de tu objetivo</th><th>Defensa</th><th>Incursión</th><th>Invasión</th></tr></thead><tbody>${['defensa', 'incursion', 'invasion'].map(a => `<tr><th>${ACCIONES[a].nombre}</th>${['defensa', 'incursion', 'invasion'].map(o => `<td><span class="letra">${TABLA_EVENTOS[a][o]}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
     <ul class="limites" style="margin-top:10px">${Object.entries(EVENTOS).map(([k, e]) => `<li style="display:block"><span class="letra">${k}</span><b>${esc(e.nombre)}</b> <span class="small muted">${esc(e.esc)}</span></li>`).join('')}</ul></section></div>
     ${admin}</main>`;
@@ -316,7 +383,7 @@ function abrirCelda(uid, t) {
   const v = document.createElement('div'); v.className = 'velo';
   v.innerHTML = `<form class="pliego" id="fCelda"><h3>${esc(nombreBanda(b))} · Temporada ${t}</h3>
     <div class="fila"><div><label for="cAcc">Acción</label><select id="cAcc"><option value="">—</option>${Object.entries(ACCIONES).map(([k, a]) => `<option value="${k}" ${c.accion === k ? 'selected' : ''}>${a.nombre}</option>`).join('')}</select></div>
-    <div><label for="cObj">Objetivo</label><select id="cObj"><option value="">—</option>${otros.map(o => `<option value="${esc(o.jugador)}" ${c.objetivo === o.jugador ? 'selected' : ''}>${esc(nombreBanda(o))}</option>`).join('')}<option value="ciudadela" ${c.objetivo === 'ciudadela' ? 'selected' : ''}>Ciudadela de Torrija</option></select></div></div>
+    <div><label for="cObj">Objetivo</label><select id="cObj"><option value="">—</option>${otros.map(o => `<option value="${esc(o.jugador)}" ${c.objetivo === o.jugador ? 'selected' : ''}>${esc(nombreBanda(o))}</option>`).join('')}${FEUDOS.map(fe => `<option value="feudo:${fe.id}" ${c.objetivo === 'feudo:' + fe.id ? 'selected' : ''}>Feudo: ${esc(fe.nombre)}</option>`).join('')}<option value="ciudadela" ${c.objetivo === 'ciudadela' ? 'selected' : ''}>Ciudadela de Torrija</option></select></div></div>
     <div class="fila"><div><label for="cRes">Resultado</label><select id="cRes">${['', 'Victoria', 'Derrota', 'Empate', 'Varias batallas', 'Sin batalla', 'Tributo pagado'].map(r => `<option ${c.resultado === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
     <div><label for="cEsc">Escenario</label><select id="cEsc"><option value="">—</option>${ESCENARIOS.map(e => `<option ${c.escenario === e.n ? 'selected' : ''}>${esc(e.n)}</option>`).join('')}</select></div></div>
     <label>Cambios de la Temporada</label>
@@ -368,16 +435,17 @@ function vDesafios() {
     <div class="cabecera"><div><h2 style="margin:0">Desafíos de la Temporada ${t}</h2><p class="muted" style="margin:0">Elige en secreto qué hará ${esc(mb.senor || 'tu Señor')} esta Temporada. Se revelará cuando el organizador lo indique.</p></div>
     <span class="sello ${cerrada ? 'ok' : ''}">${cerrada ? 'Acciones reveladas' : c.accion ? 'Acción sellada' : 'Pendiente'}</span></div>
     ${avisos.map(a => `<div class="aviso">${esc(a)}</div>`).join('')}
-    ${cerrada ? `<section class="pliego"><p>Las acciones de esta Temporada ya están reveladas. La tuya: ${c.accion ? `<span class="acc ${esc(c.accion)}">${ACCIONES[c.accion].nombre}</span>${c.objetivo ? ` contra <b>${esc(c.objetivo === 'ciudadela' ? 'la Ciudadela' : nombreBanda(S.bandas[c.objetivo]))}</b>` : ''}` : 'no declaraste acción (cuenta como Defensa).'}</p>${(() => { const ev = evento(mb, t); return ev ? `<p><span class="letra">${ev}</span><b>${esc(EVENTOS[ev].nombre)}</b>: ${esc(EVENTOS[ev].esc)}</p>` : ''; })()}<button class="btn sec" data-ir="campana">Ver todas las batallas</button></section>` : `
+    ${cerrada ? `<section class="pliego"><p>Las acciones de esta Temporada ya están reveladas. La tuya: ${c.accion ? `<span class="acc ${esc(c.accion)}">${ACCIONES[c.accion].nombre}</span>${c.objetivo ? ` contra <b>${esc(nombreObjetivo(c.objetivo))}</b>` : ''}` : 'no declaraste acción (cuenta como Defensa).'}</p>${(() => { const ev = evento(mb, t); return ev ? `<p><span class="letra">${ev}</span><b>${esc(EVENTOS[ev].nombre)}</b>: ${esc(EVENTOS[ev].esc)}</p>` : ''; })()}<button class="btn sec" data-ir="campana">Ver todas las batallas</button></section>` : `
     <form id="fDesafio">
     <div class="opciones" role="radiogroup" aria-label="Acción de campaña">${['incursion', 'invasion', 'defensa'].map(k => `<label class="opcion"><input type="radio" name="acc" value="${k}" ${sel._acc === k ? 'checked' : ''}><div class="pliego">${I[k]}<h3>${ACCIONES[k].nombre}</h3><p class="fell muted" style="margin:-6px 0 6px">${ACCIONES[k].sub}</p><p class="small" style="margin:0">${ACCIONES[k].texto}</p></div></label>`).join('')}</div>
     <div class="grid g2" style="margin-top:18px">
-    <section class="pliego"><div class="campo"><label for="dObj">Objetivo</label><select id="dObj" ${sel._acc === 'defensa' || !sel._acc ? 'disabled' : ''}><option value="">${sel._acc === 'defensa' ? 'No hace falta objetivo' : 'Elige un Señor rival'}</option>${otros.map(o => `<option value="${esc(o.jugador)}" ${sel._obj === o.jugador ? 'selected' : ''}>${esc(nombreBanda(o))} · ${esc(alias(o.jugador))} (${esc((F(o.faccion) || {}).nombre || '')})</option>`).join('')}${sel._acc === 'invasion' && puedeCiudadela ? `<option value="ciudadela" ${sel._obj === 'ciudadela' ? 'selected' : ''}>Ciudadela de Torrija (Asalto)</option>` : ''}</select>
-    ${sel._acc === 'invasion' && !puedeCiudadela ? '<p class="small muted" style="margin:6px 0 0">La Ciudadela solo se puede invadir siendo Pretendiente (Poder 16) con al menos 2 Feudos.</p>' : ''}</div>
+    <section class="pliego"><div class="campo"><label for="dObj">Objetivo</label><select id="dObj" ${sel._acc === 'defensa' || !sel._acc ? 'disabled' : ''}><option value="">${sel._acc === 'defensa' ? 'No hace falta objetivo' : sel._acc === 'invasion' ? 'Elige un Feudo' : 'Elige un Señor rival'}</option>${sel._acc === 'invasion' ? feudosInvadibles(S.uid).map(fe => { const d = duenoDe(fe.id); return `<option value="feudo:${fe.id}" ${sel._obj === 'feudo:' + fe.id ? 'selected' : ''}>${esc(fe.nombre)} · ${d ? 'de ' + esc(nombreDe(d)) : 'bajo la Regencia'}</option>`; }).join('') + (puedeCiudadela ? `<option value="ciudadela" ${sel._obj === 'ciudadela' ? 'selected' : ''}>Ciudadela de Torrija (Asalto)${duenoDe('ciudadela') ? ' · de ' + esc(nombreDe(duenoDe('ciudadela'))) : ''}</option>` : '') : otros.map(o => `<option value="${esc(o.jugador)}" ${sel._obj === o.jugador ? 'selected' : ''}>${esc(nombreBanda(o))} · ${esc(alias(o.jugador))} (${esc((F(o.faccion) || {}).nombre || '')})</option>`).join('')}</select>
+    ${sel._acc === 'invasion' ? `<p class="small muted" style="margin:6px 0 0">Puedes invadir los tres Feudos que lindan con tu tierra natal y los contiguos a tus Feudos. Si otros invaden el mismo Feudo, antes lucharéis entre vosotros (pugna de aspirantes).${puedeCiudadela ? '' : ' La Ciudadela solo se puede invadir siendo Pretendiente (Poder 16) con al menos 2 Feudos.'}</p>` : ''}
+    </div>
     <button class="btn" type="submit" ${!sel._acc || (sel._acc !== 'defensa' && !sel._obj) ? 'disabled' : ''}>Sellar mi acción</button>
     ${c.accion ? `<p class="small muted" style="margin-top:8px">Ahora tienes sellada: ${ACCIONES[c.accion].nombre}. Puedes cambiarla hasta que se revelen las acciones.</p>` : ''}</section>
-    <section class="pliego"><h3>Qué puede pasar</h3>${sel._acc ? (sel._acc === 'defensa' ? `<p>Resultado <span class="letra">A</span>: no atacas a nadie. ${esc(EVENTOS.A.esc)}</p><p class="small muted">Si alguien te ataca, lucharás en el escenario que salga de su acción.</p>` : sel._obj === 'ciudadela' ? `<p><span class="letra">X</span>${esc(EVENTOS.X.esc)}</p>` : `<table><thead><tr><th>Si tu objetivo elige</th><th>Evento</th></tr></thead><tbody>${['defensa', 'incursion', 'invasion'].map(o => { const L = TABLA_EVENTOS[sel._acc][o]; return `<tr><td>${ACCIONES[o].nombre}</td><td><span class="letra">${L}</span>${esc(EVENTOS[L].nombre)}<br><span class="small muted">${esc(EVENTOS[L].esc)}</span></td></tr>`; }).join('')}</tbody></table>`) : '<p class="muted">Elige una acción para ver los escenarios posibles.</p>'}</section></div></form>`}
-    ${hist.length ? `<section class="pliego" style="margin-top:22px"><h3>Tus Temporadas anteriores</h3><ul class="limites">${hist.map(({ n, c }) => `<li><span>Temporada ${n}: <span class="acc ${esc(c.accion)}">${ACCIONES[c.accion].nombre}</span>${c.objetivo ? ` → ${esc(c.objetivo === 'ciudadela' ? 'la Ciudadela' : nombreBanda(S.bandas[c.objetivo]))}` : ''}</span><span>${esc(c.resultado || '')}</span></li>`).join('')}</ul></section>` : ''}
+    <section class="pliego"><h3>Qué puede pasar</h3>${sel._acc ? (sel._acc === 'defensa' ? `<p>Resultado <span class="letra">A</span>: no atacas a nadie. ${esc(EVENTOS.A.esc)}</p><p class="small muted">Si alguien te ataca, lucharás en el escenario que salga de su acción.</p>` : sel._obj === 'ciudadela' ? `<p><span class="letra">X</span>${esc(EVENTOS.X.esc)}</p>` : sel._acc === 'invasion' && esFeudoObj(sel._obj) && !duenoDe(feudoIdDe(sel._obj)) ? `<p>El Feudo está bajo la Regencia: asaltarás a su guarnición, que lleva otro jugador, con resultado <span class="letra">C</span>${esc(EVENTOS.C.nombre)}: ${esc(EVENTOS.C.esc)}</p><p class="small muted">Si alguien más lo invade, antes jugaréis una pugna de aspirantes (<span class="letra">F</span>).</p>` : sel._acc === 'invasion' && !sel._obj ? '<p class="muted">Elige el Feudo que quieres invadir.</p>' : `<p class="small muted" style="margin:0 0 6px">${sel._acc === 'invasion' ? `Depende de lo que haga ${esc(nombreDe(duenoDe(feudoIdDe(sel._obj))))}, el dueño del Feudo. Si alguien más lo invade, antes jugaréis una pugna de aspirantes (F).` : 'Depende de lo que haga el Señor al que atacas.'}</p><table><thead><tr><th>Si ${sel._acc === 'invasion' ? 'el dueño' : 'tu objetivo'} elige</th><th>Evento</th></tr></thead><tbody>${['defensa', 'incursion', 'invasion'].map(o => { const L = TABLA_EVENTOS[sel._acc][o]; return `<tr><td>${ACCIONES[o].nombre}</td><td><span class="letra">${L}</span>${esc(EVENTOS[L].nombre)}<br><span class="small muted">${esc(EVENTOS[L].esc)}</span></td></tr>`; }).join('')}</tbody></table>`) : '<p class="muted">Elige una acción para ver los escenarios posibles.</p>'}</section></div></form>`}
+    ${hist.length ? `<section class="pliego" style="margin-top:22px"><h3>Tus Temporadas anteriores</h3><ul class="limites">${hist.map(({ n, c }) => `<li><span>Temporada ${n}: <span class="acc ${esc(c.accion)}">${ACCIONES[c.accion].nombre}</span>${c.objetivo ? ` → ${esc(nombreObjetivo(c.objetivo))}` : ''}</span><span>${esc(c.resultado || '')}</span></li>`).join('')}</ul></section>` : ''}
   </main>`;
 }
 
@@ -470,10 +538,14 @@ function vEscenarios() {
       <p class="fell" style="font-size:19px">${esc(e.resumen)}</p>
       <figure class="plano">${plano(e)}<figcaption class="small muted">Plano orientativo de la mesa de 120 × 90 cm. Distancias: MC 5 cm · C 10 cm · M 15 cm · L 30 cm. <span class="leyenda"><span style="--c:${COL.def}">Defensor</span><span style="--c:${COL.atk}">Atacante</span></span></figcaption></figure>
       <div class="grid g2" style="margin-top:12px">
-        <div>${sec('Mesa y escenografía', e.mesa)}${sec('Fuerzas', e.fuerzas)}</div>
-        <div>${sec('Despliegue', e.despliegue)}${sec('Objetivos y reglas especiales', e.objetivos)}${sec('Cómo se gana', e.victoria)}</div>
+        <div>${sec('Atacante y defensor', e.fuerzas)}${sec('Mesa y escenografía', e.mesa)}${sec('Despliegue', e.despliegue)}</div>
+        <div>${sec('Objetivos y reglas especiales', e.objetivos)}${sec('Cómo se gana', e.victoria)}${sec('Retirada', e.retirada)}</div>
       </div>
-      <p class="small muted" style="border-top:1px solid var(--line);padding-top:10px;margin:6px 0 0">Reglas comunes: terreno con el Método Universal de SAGA 2, cada jugador puede poner su Terreno Sagrado y los puntos de masacre son los de Choque de Señores (cada Criatura y cada Máquina valen 2 Guardias). Atacante es el agresor de la campaña. Con menos de 3 puntos de diferencia es empate.</p>
+      <details class="retirada-gen" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><summary><b>Retirada ordenada: reglas para todos los escenarios</b></summary>
+      <p class="small" style="margin:8px 0 4px">Al final de uno de tus turnos, a partir del turno 3, puedes dar la partida por perdida si se cumple una de estas condiciones: tu Señor ha sido eliminado; te quedan sobre la mesa 2 unidades o menos, sin contar al Señor; vas 10 o más puntos de masacre por detrás; o se cumple la condición de retirada del escenario para tu papel.</p>
+      <p class="small" style="margin:0 0 4px">La partida termina y gana el rival. Tú pierdes, pero tu Señor no tira en la columna de Banda perdedora (si fue eliminado, tira en la de Banda vencedora) y las unidades sufren una baja permanente por cada 6 figuras eliminadas, en lugar de 4. Héroes, Monstruos y Máquinas tiran con normalidad.</p>
+      <p class="small" style="margin:0">Quien abandona sin cumplir ninguna condición pierde con todas las consecuencias y su rival gana +1 Reputación. Retirarse de una pugna deja al rival como aspirante; si se retira la guarnición de la Regencia, el Feudo queda conquistado.</p></details>
+      <p class="small muted" style="margin:10px 0 0">Reglas comunes: terreno con el Método Universal de SAGA 2, cada jugador puede poner su Terreno Sagrado y los puntos de masacre son los de Choque de Señores (cada Criatura y cada Máquina valen 2 Guardias). El atacante es el agresor de la campaña y elige su borde largo; el defensor despliega en el opuesto. Con menos de 3 puntos de diferencia es empate.</p>
       <p class="chips" style="margin-top:14px">${i > 0 ? `<button class="btn sec mini" data-esc="${i - 1}">Anterior</button>` : ''}${i < ESCENARIOS.length - 1 ? `<button class="btn sec mini" data-esc="${i + 1}">Siguiente</button>` : ''}</p>
     </article></div></main>`;
 }
@@ -704,7 +776,7 @@ app.addEventListener('input', e => {
 app.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'verOtra' && el.value) { const u = el.value; el.value = ''; return abrirBanda(u); }
-  if (el.name === 'acc') { S.draft = { _acc: el.value, _obj: el.value === 'defensa' ? '' : (S.draft && S.draft._obj) || '' }; S.sucio = true; const y = window.scrollY; app.innerHTML = vDesafios(); window.scrollTo(0, y); return; }
+  if (el.name === 'acc') { const o = (S.draft && S.draft._obj) || ''; S.draft = { _acc: el.value, _obj: el.value === 'defensa' ? '' : (el.value === 'invasion') === esFeudoObj(o) ? o : '' }; S.sucio = true; const y = window.scrollY; app.innerHTML = vDesafios(); window.scrollTo(0, y); return; }
   if (el.id === 'dObj') { S.draft._obj = el.value; S.sucio = true; const y = window.scrollY; app.innerHTML = vDesafios(); window.scrollTo(0, y); return; }
   if (el.id === 'aTemp') return;
 });

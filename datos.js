@@ -52,8 +52,8 @@ const TABLA_EVENTOS = { defensa: { defensa: 'A', incursion: 'A', invasion: 'A' }
 
 const ACCIONES = {
   incursion: { nombre: 'Incursión', sub: 'Ataque y saqueo', texto: 'Saqueo rápido contra un Señor rival. Si ganas: +1 Riqueza.' },
-  invasion: { nombre: 'Invasión', sub: 'Conquista', texto: 'Ataque a gran escala contra un rival (o contra la Ciudadela, si eres Pretendiente con 2 Feudos). Si ganas: +1 Tierras y un Feudo.' },
-  defensa: { nombre: 'Defensa', sub: 'Descanso en tus tierras', texto: '+1 Riqueza al empezar y un reclutamiento (8 Levas, 20 Descerebrados, 4 Guerreros, 2 Guardias o 1 Criatura). Si te atacan y ganas: +1 Reputación. Podrás proponer una Alianza la Temporada siguiente.' }
+  invasion: { nombre: 'Invasión', sub: 'Conquista', texto: 'Ataque a gran escala contra un Feudo que linde con tu tierra natal o con uno de tus Feudos (o contra la Ciudadela, si eres Pretendiente con 2 Feudos). Lo defiende su dueño o la guarnición de la Regencia. Si ganas el asalto: +1 Tierras y el Feudo.' },
+  defensa: { nombre: 'Defensa', sub: 'Descanso en tus tierras', texto: '+1 Riqueza al empezar y un reclutamiento (8 Levas, 20 Descerebrados, 4 Guerreros, 2 Guardias o 1 Criatura). Si te atacan y ganas: +1 Reputación. Podrás proponer una Alianza la Temporada siguiente. Puede tocarte llevar la guarnición de la Regencia.' }
 };
 
 /* Tipos de unidad: clase = categoría para los límites de campaña. porPunto = figuras por punto; coste = puntos de reclutamiento fijos por unidad;
@@ -143,7 +143,7 @@ const FACCIONES = [
     ],
     motiv: ['Túneles bajo cada villa del reino', 'Plata, sal y gemas de las minas', 'Vengar cada agravio escrito en el Libro'],
     rasgos: [
-      ['Excavador Infatigable', 'Al conquistar puedes reclamar cualquier Feudo neutral. Tu Red Subterránea va en todas tus partidas.'],
+      ['Excavador Infatigable', 'Puedes invadir cualquier Feudo del mapa, aunque no linde con tu tierra natal ni con tus Feudos. Tu Red Subterránea va en todas tus partidas.'],
       ['Bastión de Piedra', 'Empieza con +1 Tierras. Si te ganan una Invasión, con 4+ conservas el Feudo.'],
       ['Minas Inagotables', 'Ignora Cosecha Pobre. Cada Temporada en Defensa: +1 Riqueza adicional.'],
       ['Maestro de Máquinas', 'Tus Máquinas no cuentan para el límite de campaña. 1 Riqueza: repite una tirada de Bajas de Máquina.'],
